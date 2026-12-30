@@ -52,6 +52,16 @@ if ! command -v meson >/dev/null; then
 fi
 ( cd "$SRC/harfbuzz-11.2.1" && meson setup build --prefix="$PFX" --default-library=static >/dev/null && ninja -C build >/dev/null && ninja -C build install >/dev/null )
 
+# --- bzip2 (Makefile-only build, static lib into prefix) ---
+fetch "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz" "-" "bzip2.tar.gz"
+[ -d "$SRC/bzip2-1.0.8" ] || tar -xzf "$SRC/bzip2.tar.gz" -C "$SRC"
+( cd "$SRC/bzip2-1.0.8" && make -j"$JOBS" libbz2.a >/dev/null && install -m 644 libbz2.a "$PFX/lib/" && install -Dm 644 bzlib.h "$PFX/include/bzlib.h" )
+
+# --- libpng (autotools, static; libass embeds PNG glyphs) ---
+fetch "https://download.sourceforge.net/libpng/libpng-1.6.44.tar.xz" "-" "libpng.tar.xz"
+[ -d "$SRC/libpng-1.6.44" ] || tar -xJf "$SRC/libpng.tar.xz" -C "$SRC"
+( cd "$SRC/libpng-1.6.44" && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+
 # --- libass (meson, no fontconfig: platform font provider) ---
 fetch "https://github.com/libass/libass/archive/refs/heads/master.tar.gz" \
   "967032f213608ea856901f53341d79666651aff1ae9ad9a047c73fccfff79018" "libass.tar.gz"
