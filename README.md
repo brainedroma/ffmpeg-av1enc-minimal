@@ -33,6 +33,10 @@ the Release page; ChunkEncoder's CI downloads a pinned tag into `vendor/`.
 
 ## License
 
+The produced ffmpeg binaries: GPL-2.0-or-later (see COPYING). The build
+scripts and this repo: MIT-0 (see LICENSE).
+
 The produced binaries are GPL-2.0+ (x264 and libbluray are in the build). The
 corresponding source is this repo's build scripts plus the pinned upstream
 releases listed in `versions.txt`. Scripts themselves: MIT-0.
+
