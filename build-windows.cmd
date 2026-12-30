@@ -74,6 +74,13 @@ call "%ROOT%\scripts\build-x264.cmd"
 call "%ROOT%\scripts\build-udfread.cmd"
 call "%ROOT%\scripts\build-libbluray.cmd"
 
+rem --- pthreads-win32 (prebuilt x64; libvmaf static links pthreadVC2) ---
+if not exist "%ROOT%\prefix\lib\pthreadVC2.lib" (
+  curl -sL -o "%ROOT%\tools\pthreads.zip" https://sourceware.org/pub/pthreads-win32/pthreads-w32-2-9-1-release.zip
+  powershell -NoProfile -Command "Expand-Archive '%ROOT%\tools\pthreads.zip' -DestinationPath '%ROOT%\tools\pthreadsx' -Force"
+  copy /y "%ROOT%\tools\pthreadsx\Pre-built.x64\pthreadVC2.lib" "%ROOT%\prefix\lib\pthreadVC2.lib" >nul
+)
+
 rem --- ffmpeg ---
 if not exist "%ROOT%\FFmpeg-master" (
   curl -sL -o "%ROOT%\src\ffmpeg-master.tar.gz" https://github.com/FFmpeg/FFmpeg/archive/refs/heads/master.tar.gz
@@ -86,5 +93,6 @@ if not exist "%ROOT%\dist" mkdir "%ROOT%\dist"
 copy /y "%ROOT%\FFmpeg-master\ffmpeg.exe" "%ROOT%\dist\ffmpeg.exe"
 copy /y "%ROOT%\FFmpeg-master\ffprobe.exe" "%ROOT%\dist\ffprobe.exe"
 echo WINDOWS_BUILD_OK
+
 
 

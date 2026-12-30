@@ -1,7 +1,7 @@
 #!/bin/bash
 # Static Linux build of the ChunkEncoder minimal ffmpeg.
-# Chain: freetype -> fribidi -> libunibreak -> harfbuzz -> libass -> ffmpeg.
-# Everything static into ./prefix; ffmpeg links it all statically.
+# Full chain into ./prefix: freetype, fribidi, libunibreak, harfbuzz, libass,
+# aom, dav1d, svt-av1, x264, zimg, libvmaf, udfread, libbluray, then ffmpeg.
 set -e
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
@@ -11,7 +11,7 @@ mkdir -p "$SRC" "$PFX"
 export PKG_CONFIG_PATH="$PFX/lib/pkgconfig:$PFX/lib/x86_64-linux-gnu/pkgconfig"
 JOBS=$(nproc)
 
-fetch() { # fetch <url> <sha256-or-> <file>
+fetch() { # fetch <url> <sha256-or--> <file>
   local url="$1" sha="$2" out="$SRC/$3"
   if [ ! -f "$out" ]; then curl -sL -o "$out" "$url"; fi
   if [ "$sha" != "-" ]; then echo "$sha  $out" | sha256sum -c - >/dev/null; fi
@@ -31,8 +31,8 @@ fetch "https://github.com/fribidi/fribidi/releases/download/v1.0.16/fribidi-1.0.
 [ -d "$SRC/fribidi-1.0.16" ] || tar -xJf "$SRC/fribidi.tar.xz" -C "$SRC"
 ( cd "$SRC/fribidi-1.0.16" && ./configure --prefix="$PFX" --disable-shared --enable-static --without-glib CFLAGS="-O2" >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
 
-# --- libunibreak (autotools release tarball) ---
-fetch "https://download.savannah.nongnu.org/releases/libunibreak/libunibreak-7.0.tar.gz" \
+# --- libunibreak (autotools release tarball; savannah 404s, macports mirror serves it) ---
+fetch "https://distfiles.macports.org/libunibreak/libunibreak-7.0.tar.gz" \
   "8c9a6e121736cd0d5c890ae3ae96f3f4010a19aa040f1dbded833a62a87717d3" "libunibreak.tar.gz"
 [ -d "$SRC/libunibreak-7.0" ] || tar -xzf "$SRC/libunibreak.tar.gz" -C "$SRC"
 ( cd "$SRC/libunibreak-7.0" && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
@@ -52,20 +52,64 @@ if ! command -v meson >/dev/null; then
 fi
 ( cd "$SRC/harfbuzz-11.2.1" && meson setup build --prefix="$PFX" --default-library=static >/dev/null && ninja -C build >/dev/null && ninja -C build install >/dev/null )
 
-# --- libass (meson, no fontconfig: DirectWrite/CoreText/fallback per platform) ---
+# --- libass (meson, no fontconfig: platform font provider) ---
 fetch "https://github.com/libass/libass/archive/refs/heads/master.tar.gz" \
   "967032f213608ea856901f53341d79666651aff1ae9ad9a047c73fccfff79018" "libass.tar.gz"
 [ -d "$SRC/libass-master" ] || tar -xzf "$SRC/libass.tar.gz" -C "$SRC"
 ( cd "$SRC/libass-master" && meson setup build --prefix="$PFX" --default-library=static -Dfontconfig=disabled -Drequire-system-font-provider=false >/dev/null && ninja -C build >/dev/null && ninja -C build install >/dev/null )
 
-# --- remaining deps: aom, dav1d, svt-av1, x264, vmaf, zimg, libbluray, libudfread ---
-# Built by the CI workflow (build.yml) with the pinned versions in versions.txt;
-# locally run the same commands as .github/workflows/build.yml, linux job.
+# --- aom v3.9.1 (cmake) ---
+fetch "https://aomedia.googlesource.com/aom/+archive/v3.9.1.tar.gz" "-" "aom.tar.gz"
+[ -d "$SRC/aom-3.9.1" ] || { mkdir -p "$SRC/aom-3.9.1"; tar -xzf "$SRC/aom.tar.gz" -C "$SRC/aom-3.9.1" --strip-components=1; }
+cmake -S "$SRC/aom-3.9.1" -B "$SRC/aom-build" -DCMAKE_INSTALL_PREFIX="$PFX" \
+  -DBUILD_SHARED_LIBS=OFF -DENABLE_TESTS=OFF -DENABLE_TOOLS=OFF -DENABLE_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
+cmake --build "$SRC/aom-build" --parallel "$JOBS" >/dev/null
+cmake --install "$SRC/aom-build" >/dev/null
+
+# --- dav1d 1.5.1 (meson) ---
+fetch "https://code.videolan.org/videolan/dav1d/-/archive/1.5.1/dav1d-1.5.1.tar.bz2" "-" "dav1d.tar.bz2"
+[ -d "$SRC/dav1d-1.5.1" ] || tar -xjf "$SRC/dav1d.tar.bz2" -C "$SRC"
+( cd "$SRC/dav1d-1.5.1" && meson setup build --prefix="$PFX" --default-library=static >/dev/null && ninja -C build >/dev/null && ninja -C build install >/dev/null )
+
+# --- svt-av1 v4.3.0 (cmake) ---
+fetch "https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v4.3.0/SVT-AV1-v4.3.0.tar.gz" "-" "svt.tar.gz"
+[ -d "$SRC/SVT-AV1-4.3.0" ] || tar -xzf "$SRC/svt.tar.gz" -C "$SRC"
+cmake -S "$SRC/SVT-AV1-4.3.0/Build" -B "$SRC/svt-build" -DCMAKE_INSTALL_PREFIX="$PFX" \
+  -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
+cmake --build "$SRC/svt-build" --parallel "$JOBS" >/dev/null
+cmake --install "$SRC/svt-build" >/dev/null
+
+# --- x264 stable (autotools via sh) ---
+fetch "https://code.videolan.org/videolan/x264/-/archive/stable/x264-stable.tar.bz2" \
+  "740126cb48549ca4e2f09b4ae13beed592d5b54744044e38f28662fd96d0ba56" "x264.tar.bz2"
+[ -d "$SRC/x264-stable" ] || tar -xjf "$SRC/x264.tar.bz2" -C "$SRC"
+( cd "$SRC/x264-stable" && ./configure --prefix="$PFX" --disable-shared --enable-static --enable-pic >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+
+# --- zimg (cmake) ---
+fetch "https://github.com/sekrit-twc/zimg/archive/refs/heads/master.tar.gz" "-" "zimg.tar.gz"
+[ -d "$SRC/zimg-master" ] || tar -xzf "$SRC/zimg.tar.gz" -C "$SRC"
+cmake -S "$SRC/zimg-master" -B "$SRC/zimg-build" -DCMAKE_INSTALL_PREFIX="$PFX" -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
+cmake --build "$SRC/zimg-build" --parallel "$JOBS" >/dev/null
+cmake --install "$SRC/zimg-build" >/dev/null
+
+# --- libvmaf (meson; needs zimg installed first) ---
+fetch "https://github.com/Netflix/vmaf/archive/refs/heads/master.tar.gz" "-" "vmaf.tar.gz"
+[ -d "$SRC/vmaf-master" ] || tar -xzf "$SRC/vmaf.tar.gz" -C "$SRC"
+( cd "$SRC/vmaf-master/libvmaf" && meson setup build --prefix="$PFX" --default-library=static >/dev/null && ninja -C build >/dev/null && ninja -C build install >/dev/null )
+
+# --- udfread 1.1.2 + libbluray 1.3.4 (autotools) ---
+fetch "https://code.videolan.org/videolan/libudfread/-/archive/1.1.2/libudfread-1.1.2.tar.bz2" "-" "udfread.tar.bz2"
+[ -d "$SRC/libudfread-1.1.2" ] || tar -xjf "$SRC/udfread.tar.bz2" -C "$SRC"
+( cd "$SRC/libudfread-1.1.2" && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+fetch "https://download.videolan.org/pub/videolan/libbluray/1.3.4/libbluray-1.3.4.tar.bz2" "-" "libbluray.tar.bz2"
+[ -d "$SRC/libbluray-1.3.4" ] || tar -xjf "$SRC/libbluray.tar.bz2" -C "$SRC"
+( cd "$SRC/libbluray-1.3.4" && ./configure --prefix="$PFX" --disable-shared --enable-static --disable-examples >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
 
 # --- ffmpeg ---
-fetch "https://github.com/FFmpeg/FFmpeg/archive/refs/heads/master.tar.gz" \
-  "07804bd79e538bbf6f128ae7c2c09d61a884cb2c13ee9a4bd97baf1c8ab0c1c3" "ffmpeg-master.tar.gz"
-[ -d "$SRC/ffmpeg-master" ] || tar -xzf "$SRC/ffmpeg-master.tar.gz" -C "$SRC" && mv "$SRC/FFmpeg-master" "$SRC/ffmpeg-master" 2>/dev/null || true
+# Master tarball as of 2026-12-27 (the tree ChunkEncoder ships); live master drifts,
+# so no sha pin here - re-pin versions.txt after the first clean rebuild.
+fetch "https://github.com/FFmpeg/FFmpeg/archive/refs/heads/master.tar.gz" "-" "ffmpeg-master.tar.gz"
+[ -d "$SRC/ffmpeg-master" ] || { tar -xzf "$SRC/ffmpeg-master.tar.gz" -C "$SRC"; mv "$SRC/FFmpeg-master" "$SRC/ffmpeg-master"; }
 cd "$SRC/ffmpeg-master"
 ./configure --prefix="$PFX" --disable-shared --enable-static --disable-doc --disable-network \
   --enable-gpl --enable-libvmaf --enable-libdav1d --enable-libsvtav1 --enable-libx264 \
