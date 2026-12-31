@@ -19,12 +19,12 @@ switch ($pkg) {
     }
     "dav1d" {
         if ($args -contains "--cflags") { Write-Output "-I$pref/include" }
-        elseif ($args -contains "--libs") { Write-Output "$pref/lib/dav1d.lib" }
+        elseif ($args -contains "--libs") { Write-Output "$pref/lib/dav1d.lib msvcrt.lib" }
         elseif ($args -join " " -match "includedir") { Write-Output "$pref/include" }
     }
     "libvmaf" {
         if ($args -contains "--cflags") { Write-Output "-I$pref/include/libvmaf" }
-        elseif ($args -contains "--libs") { Write-Output "$pref/lib/libvmaf.lib $pref/lib/zimg.lib $pref/lib/pthreadVC2.lib" }
+        elseif ($args -contains "--libs") { Write-Output "$pref/lib/libvmaf.lib $pref/lib/zimg.lib $pref/lib/pthreadVC2.lib msvcrt.lib" }
         elseif ($args -join " " -match "includedir") { Write-Output "$pref/include" }
     }
     "zimg" {
