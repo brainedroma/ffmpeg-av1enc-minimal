@@ -128,7 +128,9 @@ if not exist "%ROOT%\libbluray-1.3.4" (
   cd /d "%ROOT%\src" && tar --force-local -xjf libbluray.tar.bz2 -C .
   move "%ROOT%\src\libbluray-1.3.4" "%ROOT%\libbluray-1.3.4" >nul
 )
+xcopy /y /q /i "%ROOT%\scripts\extra_inc\*" "%ROOT%\extra_inc\" >nul
 call "%ROOT%\scripts\build-libbluray.cmd"
+xcopy /y /q /i "%ROOT%\libbluray-1.3.4\src\libbluray\*.h" "%ROOT%\pref\include\libbluray\" >nul
 copy /y "%ROOT%\blupref\lib\libbluray.lib" "%ROOT%\pref\lib\" >nul
 xcopy /y /q /i "%ROOT%\blupref\include\*" "%ROOT%\pref\include\" >nul
 
@@ -139,7 +141,7 @@ if not exist "%ROOT%\pref\lib\pthreadVC2.lib" (
   if not exist "%ROOT%\tools\pthreadsx" mkdir "%ROOT%\tools\pthreadsx"
   pwsh -NoProfile -Command "Expand-Archive -LiteralPath '%ROOT%\tools\pthreads.zip' -DestinationPath '%ROOT%\tools\pthreadsx' -Force"
   cd /d "%ROOT%"
-  copy /y "%ROOT%\tools\pthreadsx\Pre-built.x64\pthreadVC2.lib" "%ROOT%\pref\lib\pthreadVC2.lib" >nul
+  copy /y "%ROOT%\tools\pthreadsx\Pre-built.2\lib\x64\pthreadVC2.lib" "%ROOT%\pref\lib\pthreadVC2.lib" >nul
 )
 
 rem --- ffmpeg ---
