@@ -5,7 +5,7 @@
 $root = $PSScriptRoot
 if (-not (Test-Path (Join-Path $root "pref"))) { $root = Split-Path $root -Parent }
 $pref = (Join-Path $root "pref") -replace '\\', '/'
-$vc = Join-Path $root "vcpkg\installed\x64-windows-static"
+$vc = Join-Path $root "vcpkg\installed\x64-windows-static-md"
 $args = $args | Where-Object { $_ -ne "" }
 if ($args -contains "--exists" -or $args -contains "--print-errors" -or $args -contains "--modversion" -or $args -contains "--version") {
     exit 0
@@ -48,9 +48,9 @@ switch ($pkg) {
         elseif ($args -join " " -match "includedir") { Write-Output "$pref/include" }
     }
     "libass" {
-        if ($args -contains "--cflags") { Write-Output "-I$pref/include -I$pref/../vcpkg/installed/x64-windows-static/include -I$pref/../vcpkg/installed/x64-windows-static/include/harfbuzz -I$pref/../vcpkg/installed/x64-windows-static/include/freetype2" }
-        elseif ($args -contains "--libs") { Write-Output "$pref/../vcpkg/installed/x64-windows-static/lib/ass.lib $pref/../vcpkg/installed/x64-windows-static/lib/harfbuzz.lib $pref/../vcpkg/installed/x64-windows-static/lib/freetype.lib $pref/../vcpkg/installed/x64-windows-static/lib/fribidi.lib $pref/../vcpkg/installed/x64-windows-static/lib/unibreak.lib $pref/../vcpkg/installed/x64-windows-static/lib/brotlicommon.lib $pref/../vcpkg/installed/x64-windows-static/lib/brotlidec.lib $pref/../vcpkg/installed/x64-windows-static/lib/libpng16.lib $pref/../vcpkg/installed/x64-windows-static/lib/libzs.lib $pref/../vcpkg/installed/x64-windows-static/lib/bz2.lib gdi32.lib user32.lib shell32.lib msvcrt.lib" }
-        elseif ($args -join " " -match "includedir") { Write-Output "$pref/../vcpkg/installed/x64-windows-static/include" }
+        if ($args -contains "--cflags") { Write-Output "-I$pref/include -I$pref/../vcpkg/installed/x64-windows-static-md/include -I$pref/../vcpkg/installed/x64-windows-static-md/include/harfbuzz -I$pref/../vcpkg/installed/x64-windows-static-md/include/freetype2" }
+        elseif ($args -contains "--libs") { Write-Output "$pref/../vcpkg/installed/x64-windows-static-md/lib/ass.lib $pref/../vcpkg/installed/x64-windows-static-md/lib/harfbuzz.lib $pref/../vcpkg/installed/x64-windows-static-md/lib/freetype.lib $pref/../vcpkg/installed/x64-windows-static-md/lib/fribidi.lib $pref/../vcpkg/installed/x64-windows-static-md/lib/unibreak.lib $pref/../vcpkg/installed/x64-windows-static-md/lib/brotlicommon.lib $pref/../vcpkg/installed/x64-windows-static-md/lib/brotlidec.lib $pref/../vcpkg/installed/x64-windows-static-md/lib/libpng16.lib $pref/../vcpkg/installed/x64-windows-static-md/lib/libzs.lib $pref/../vcpkg/installed/x64-windows-static-md/lib/bz2.lib gdi32.lib user32.lib shell32.lib msvcrt.lib" }
+        elseif ($args -join " " -match "includedir") { Write-Output "$pref/../vcpkg/installed/x64-windows-static-md/include" }
     }
     "zlib" {
         if ($args -contains "--cflags") { Write-Output "-I$pref/include" }

@@ -44,12 +44,12 @@ if not exist "%ROOT%\vcpkg\vcpkg.exe" (
   git clone --depth 1 https://github.com/microsoft/vcpkg.git "%ROOT%\vcpkg"
   call "%ROOT%\vcpkg\bootstrap-vcpkg.bat" -disableMetrics
 )
-"%ROOT%\vcpkg\vcpkg.exe" install freetype harfbuzz fribidi libunibreak libass --triplet x64-windows-static
+"%ROOT%\vcpkg\vcpkg.exe" install freetype harfbuzz fribidi libunibreak libass --triplet x64-windows-static-md
 
 rem --- meson/ninja via pip (user Scripts dir, resolved dynamically) ---
 py -m pip install --user --quiet meson ninja
 for /f "usebackq delims=" %%p in (`py -c "import sysconfig;print(sysconfig.get_path('scripts','nt_user'))"`) do set "PATH=%%p;%PATH%"
-set PKG_CONFIG_PATH=%ROOT%\pref\lib\pkgconfig;%ROOT%\vcpkg\installed\x64-windows-static\lib\pkgconfig
+set PKG_CONFIG_PATH=%ROOT%\pref\lib\pkgconfig;%ROOT%\vcpkg\installed\x64-windows-static-md\lib\pkgconfig
 
 if not exist "%ROOT%\src" mkdir "%ROOT%\src"
 
