@@ -40,3 +40,15 @@ The produced binaries are GPL-2.0+ (x264 and libbluray are in the build). The
 corresponding source is this repo's build scripts plus the pinned upstream
 releases listed in `versions.txt`. Scripts themselves: MIT-0.
 
+### Source offer (GPLv2 section 3)
+
+Every GitHub Release attaches `sources-linux.tar.gz` and `sources-windows.tar`:
+the exact upstream tarballs the build fetched (FFmpeg, SVT-AV1, x264, libaom,
+dav1d, libvmaf, zimg, libbluray, udfread, the libass chain, ...). Together with
+the build scripts in this repo and `versions.txt` they form the complete
+corresponding source for the shipped binaries. The binary zips also carry
+`COPYING` and `versions.txt` inside. The Windows source archive additionally
+carries the full `src/` tree and the vcpkg clone as fetched (the libass chain
+comes from vcpkg master, whose commit drifts between builds — the archive
+pins it per-release).
+

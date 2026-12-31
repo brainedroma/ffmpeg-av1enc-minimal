@@ -27,3 +27,12 @@ x264_cfg.log
 x264_build.log
 blb_cfg.log
 blb_build.log
+# libtool / libbluray cl-build leftovers and local scratch downloads
+blbobjs/
+lt.c
+lt.exe
+lt.obj
+lv2.bat
+*.zip
+*.tar
+sources/

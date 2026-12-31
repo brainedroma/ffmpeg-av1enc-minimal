@@ -17,6 +17,7 @@ jobs:
           - os: ubuntu-24.04
             script: build-linux.sh
             artifact: ffmpeg-linux
+            os_tag: linux
             # Linux binaries live in the build tree; dist/ffmpeg* would also
             # match nothing here. One set per artifact (eb8f15f's goal).
             upload_paths: |
@@ -25,6 +26,7 @@ jobs:
           - os: windows-2022
             script: build-windows.cmd
             artifact: ffmpeg-windows
+            os_tag: windows
             # dist/ copies are the staged output. NOTE: 'dist/ffmpeg*' does NOT
             # match dist/ffprobe.exe (ffp*robe vs ff*mpeg) — that glob bug made
             # the v0.1.17 windows zip lose ffprobe; list both explicitly.
@@ -72,6 +74,23 @@ jobs:
         with:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.upload_paths }}
+      # GPLv2 section 3 source offer (BtbN/Gyan practice): pack the exact
+      # upstream tarballs fetched during the build. With this repo's build
+      # scripts + versions.txt they are the complete corresponding source.
+      - if: runner.os == 'Linux'
+        name: Pack upstream sources
+        run: |
+          mkdir -p sources && cp src/*.tar.* sources/
+          tar -czf sources.tar.gz -C sources .
+      - if: runner.os == 'Windows'
+        name: Pack upstream sources
+        shell: cmd
+        run: |
+          tar -czf sources.tar.gz -C "%GITHUB_WORKSPACE%" src vcpkg
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sources-${{ matrix.os_tag }}
+          path: sources.tar*
 
   # Tag runs also publish the two binaries as a GitHub release, so
   # chunk-encoder's ci.yml can download a pinned tag into vendor/ (the
@@ -92,18 +111,25 @@ jobs:
           pattern: ffmpeg-*
           merge-multiple: true
           path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: sources-*
+          merge-multiple: true
+          path: srcs
       - name: Package
         # merge-multiple keeps each artifact's workspace-relative layout:
         # linux binaries land in dist/src/FFmpeg-master/, windows ones in
         # dist/dist/. head -1 per binary guards against any future duplicate.
+        # COPYING + versions.txt ride inside both zips (GPLv2: the license
+        # text must physically accompany the distributed binary).
         run: |
-          zip -j dist/ffmpeg-linux.zip $(find dist -type f -name ffmpeg | head -1) $(find dist -type f -name ffprobe | head -1)
-          zip -j dist/ffmpeg-windows.zip $(find dist -type f -name ffmpeg.exe | head -1) $(find dist -type f -name ffprobe.exe | head -1)
+          zip -j dist/ffmpeg-linux.zip $(find dist -type f -name ffmpeg | head -1) $(find dist -type f -name ffprobe | head -1) COPYING versions.txt
+          zip -j dist/ffmpeg-windows.zip $(find dist -type f -name ffmpeg.exe | head -1) $(find dist -type f -name ffprobe.exe | head -1) COPYING versions.txt
       - name: Create release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/ffmpeg-linux.zip dist/ffmpeg-windows.zip --title "ffmpeg-minimal ${GITHUB_REF_NAME}" --notes "Static minimal ffmpeg for ChunkEncoder ${GITHUB_REF_NAME}: linux zip contains ffmpeg + ffprobe, windows zip contains ffmpeg.exe + ffprobe.exe."
+          gh release create "${GITHUB_REF_NAME}" dist/ffmpeg-linux.zip dist/ffmpeg-windows.zip srcs/sources-linux.tar.gz srcs/sources-windows.tar.gz --title "ffmpeg-minimal ${GITHUB_REF_NAME}" --notes "Static minimal ffmpeg for ChunkEncoder ${GITHUB_REF_NAME}. Each zip: ffmpeg + ffprobe + COPYING + versions.txt. sources-linux.tar.gz / sources-windows.tar.gz: the exact upstream sources fetched at build time (Windows also carries the vcpkg clone) — with this repo's build scripts they are the GPLv2 corresponding source."
 
 
 
