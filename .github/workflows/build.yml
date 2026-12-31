@@ -78,6 +78,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      # gh release create infers the repo from the git context; without a
+      # checkout the workspace has no .git and it dies with "failed to run
+      # git: not a git repository" (v0.1.13 release job).
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v8
         with:
           pattern: ffmpeg-*
