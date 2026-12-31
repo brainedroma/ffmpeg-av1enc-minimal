@@ -60,6 +60,8 @@ rem Drop any build dir left by a linux run: its build.ninja records /usr/bin/pyt
 if exist build rmdir /s /q build
 meson setup build --prefix="%ROOT%\pref" --default-library=static
 ninja -C build && ninja -C build install
+rem meson names the static lib libdav1d.a; the pc shim (and ffmpeg) want dav1d.lib.
+copy /y "%ROOT%\pref\lib\libdav1d.a" "%ROOT%\pref\lib\dav1d.lib" >nul
 
 rem --- zimg (msbuild _msvc projects; the repo has NO CMakeLists.txt) ---
 if not exist "%ROOT%\src\zimg\graphengine\graphengine\cpuinfo.cpp" (
