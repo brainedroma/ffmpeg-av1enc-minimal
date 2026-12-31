@@ -119,6 +119,12 @@ X2_DIR=$(extract "x264.tar.bz2" "x264-*")
 fetch "https://github.com/sekrit-twc/zimg/archive/refs/heads/master.tar.gz" "-" "zimg.tar.gz"
 ZI_DIR=$(extract "zimg.tar.gz" "zimg-*")
 # zimg master is autotools (configure.ac + autogen.sh), there is no CMakeLists.txt.
+# Its graphengine lives in a git submodule that GitHub tarballs ship empty;
+# fetch it into the submodule path so Makefile.am's sources exist.
+if [ ! -f "$ZI_DIR/graphengine/graphengine/cpuinfo.cpp" ]; then
+  fetch "https://github.com/sekrit-twc/graphengine/archive/refs/heads/master.tar.gz" "-" "graphengine.tar.gz"
+  tar -xf "$SRC/graphengine.tar.gz" -C "$ZI_DIR/graphengine" --strip-components=1
+fi
 ( cd "$ZI_DIR" && ./autogen.sh >/dev/null && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
 
 # --- libvmaf (meson; needs zimg installed first) ---
