@@ -59,6 +59,13 @@ if not exist "%ROOT%\src\dav1d-1.5.1" (
   cd /d "%ROOT%\src" && tar --force-local -xjf dav1d.tar.bz2 -C .
   cd /d "%ROOT%"
 )
+rem The CI run once reached meson with an empty dav1d dir (tarball never
+rem unpacked); retry the download+extract once if meson.build is missing.
+if not exist "%ROOT%\src\dav1d-1.5.1\meson.build" (
+  curl -sL -o "%ROOT%\src\dav1d.tar.bz2" https://code.videolan.org/videolan/dav1d/-/archive/1.5.1/dav1d-1.5.1.tar.bz2
+  cd /d "%ROOT%\src" && tar --force-local -xjf dav1d.tar.bz2 -C .
+  cd /d "%ROOT%"
+)
 cd /d "%ROOT%\src\dav1d-1.5.1"
 rem Drop any build dir left by a linux run: its build.ninja records /usr/bin/python3.
 if exist build rmdir /s /q build
