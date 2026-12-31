@@ -91,6 +91,8 @@ cd /d "%ROOT%\src\vmaf\libvmaf"
 if exist build rmdir /s /q build
 meson setup build --prefix="%ROOT%\pref" --default-library=static
 ninja -C build && ninja -C build install
+rem meson names it vmaf.lib here; the shim (and ffmpeg) want libvmaf.lib.
+copy /y "%ROOT%\pref\lib\vmaf.lib" "%ROOT%\pref\lib\libvmaf.lib" >nul
 
 rem --- aom (cmake; googlesource clone has files at the root) ---
 if not exist "%ROOT%\src\aom\CMakeLists.txt" git clone --depth 1 https://aomedia.googlesource.com/aom "%ROOT%\src\aom"
