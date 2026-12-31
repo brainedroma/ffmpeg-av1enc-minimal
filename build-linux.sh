@@ -23,10 +23,10 @@ fetch() { # fetch <url> <sha256-or--> <file>
 # tarballs use project-version), so the directory is glob-detected instead of assumed.
 extract() { # extract <tarball-in-src> <glob>
   local t="$SRC/$1" pat="$2" d
-  d=$(find "$SRC" -maxdepth 1 -type d -name "$pat" | head -1)
+  d=$(find "$SRC" -maxdepth 1 -type d -name "$pat" -not -name "*-build" | head -1)
   if [ -z "$d" ]; then
     tar -xf "$t" -C "$SRC"
-    d=$(find "$SRC" -maxdepth 1 -type d -name "$pat" | head -1)
+    d=$(find "$SRC" -maxdepth 1 -type d -name "$pat" -not -name "*-build" | head -1)
   fi
   if [ -z "$d" ]; then echo "extract: no dir matching $pat in $SRC" >&2; exit 1; fi
   echo "$d"

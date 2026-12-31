@@ -1,0 +1,6 @@
+# build artifacts of build-linux.sh / build-windows.cmd
+prefix/
+src/
+tools_bin/
+local_build.log
+*.log
