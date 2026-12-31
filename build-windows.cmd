@@ -44,7 +44,9 @@ if not exist "%ROOT%\src\dav1d-1.5.1" (
   tar -xjf "%ROOT%\src\dav1d.tar.bz2" -C "%ROOT%\src"
 )
 cd /d "%ROOT%\src\dav1d-1.5.1"
-if not exist build meson setup build --prefix="%ROOT%\pref" --default-library=static
+rem Drop any build dir left by a linux run: its build.ninja records /usr/bin/python3.
+if exist build rmdir /s /q build
+meson setup build --prefix="%ROOT%\pref" --default-library=static
 ninja -C build && ninja -C build install
 
 rem --- zimg (msbuild _msvc projects; the repo has NO CMakeLists.txt) ---
@@ -52,7 +54,7 @@ if not exist "%ROOT%\src\zimg\graphengine\graphengine\cpuinfo.cpp" (
   if exist "%ROOT%\src\zimg" rmdir /s /q "%ROOT%\src\zimg"
   git clone --depth 1 --recurse-submodules https://github.com/sekrit-twc/zimg.git "%ROOT%\src\zimg"
 )
-msbuild "%ROOT%\src\zimg\_msvc\zimg\zimg.vcxproj" -p:Configuration=Release -p:Platform=x64 -p:PlatformToolset=v144 -m -v:m || exit /b 1
+msbuild "%ROOT%\src\zimg\_msvc\zimg\zimg.vcxproj" -p:Configuration=Release -p:Platform=x64 -p:PlatformToolset=v143 -m -v:m || exit /b 1
 for /f "usebackq delims=" %%f in (`dir /b /s "%ROOT%\src\zimg\_msvc\z.lib" 2^>nul`) do copy /y "%%f" "%ROOT%\pref\lib\zimg.lib" >nul
 xcopy /y /q /i "%ROOT%\src\zimg\include\*" "%ROOT%\pref\include\" >nul
 rem zimg.pc so libvmaf's meson picks zimg up (HDR ICtCp conversion lives in libvmaf).
@@ -72,7 +74,8 @@ if not exist "%ROOT%\src\vmaf" (
   git clone --depth 1 https://github.com/Netflix/vmaf.git "%ROOT%\src\vmaf"
 )
 cd /d "%ROOT%\src\vmaf\libvmaf"
-if not exist build meson setup build --prefix="%ROOT%\pref" --default-library=static
+if exist build rmdir /s /q build
+meson setup build --prefix="%ROOT%\pref" --default-library=static
 ninja -C build && ninja -C build install
 
 rem --- aom (cmake; googlesource clone has files at the root) ---
