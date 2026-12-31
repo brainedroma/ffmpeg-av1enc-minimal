@@ -1,7 +1,7 @@
 @echo off
 rem udfread 1.1.2 built straight with cl (the cgit archive ships no configure).
 rem Generates the response files in udfobjs so the script is self-contained.
-call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat" >nul
+for /d %%d in ("C:\Program Files\Microsoft Visual Studio\2022\*") do @if exist "%%~fd\VC\Auxiliary\Build\vcvars64.bat" call "%%~fd\VC\Auxiliary\Build\vcvars64.bat" >nul
 if not exist "%ROOT%\udfobjs" mkdir "%ROOT%\udfobjs"
 cd /d "%ROOT%\udfobjs"
 > udf.rsp echo /c /O2 /MT /DWIN32 /D_CRT_SECURE_NO_WARNINGS /Dssize_t=__int64 /I"%ROOT%\udfread\src"

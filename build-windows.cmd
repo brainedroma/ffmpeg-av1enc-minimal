@@ -7,7 +7,7 @@ rem Outputs dist\ffmpeg.exe + dist\ffprobe.exe. Everything static lands in pref\
 setlocal
 set ROOT=%~dp0
 set ROOT=%ROOT:~0,-1%
-call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat" >nul
+for /d %%d in ("C:\Program Files\Microsoft Visual Studio\2022\*") do @if exist "%%~fd\VC\Auxiliary\Build\vcvars64.bat" call "%%~fd\VC\Auxiliary\Build\vcvars64.bat" >nul
 if not exist "%ROOT%\tools" mkdir "%ROOT%\tools"
 if not exist "%ROOT%\pref\lib" mkdir "%ROOT%\pref\lib"
 if not exist "%ROOT%\pref\include" mkdir "%ROOT%\pref\include"

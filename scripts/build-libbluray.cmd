@@ -1,5 +1,5 @@
 @echo off
-call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat" >nul
+for /d %%d in ("C:\Program Files\Microsoft Visual Studio\2022\*") do @if exist "%%~fd\VC\Auxiliary\Build\vcvars64.bat" call "%%~fd\VC\Auxiliary\Build\vcvars64.bat" >nul
 if not exist "%ROOT%\blbobjs" mkdir "%ROOT%\blbobjs"
 cd /d "%ROOT%\blbobjs"
 > blb.rsp echo /c /O2 /MT /DWIN32 /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS
@@ -20,7 +20,7 @@ cd /d "%ROOT%\blbobjs"
 >> blb.rsp echo /I"%ROOT%\libbluray-1.3.4\src\libbluray\bdj\native"
 >> blb.rsp echo /I"%ROOT%\libbluray-1.3.4\src\libbluray\bdj\java"
 >> blb.rsp echo /I"%ROOT%\udfread"
-call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat" >nul
+for /d %%d in ("C:\Program Files\Microsoft Visual Studio\2022\*") do @if exist "%%~fd\VC\Auxiliary\Build\vcvars64.bat" call "%%~fd\VC\Auxiliary\Build\vcvars64.bat" >nul
 cd /d %ROOT%\blbobjs
 cl @blb.rsp /Fo"%ROOT%\blbobjs\bluray.obj" "%ROOT%\libbluray-1.3.4\src\libbluray\bluray.c" || echo BLB_FAIL bluray
 cl @blb.rsp /Fo"%ROOT%\blbobjs\register.obj" "%ROOT%\libbluray-1.3.4\src\libbluray\register.c" || echo BLB_FAIL register
