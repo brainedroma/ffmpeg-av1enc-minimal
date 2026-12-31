@@ -70,7 +70,9 @@ fetch "https://github.com/libass/libass/archive/refs/heads/master.tar.gz" \
 
 # --- aom v3.9.1 (cmake) ---
 fetch "https://aomedia.googlesource.com/aom/+archive/v3.9.1.tar.gz" "-" "aom.tar.gz"
-[ -d "$SRC/aom-3.9.1" ] || { mkdir -p "$SRC/aom-3.9.1"; tar -xzf "$SRC/aom.tar.gz" -C "$SRC/aom-3.9.1" --strip-components=1; }
+# googlesource +archive tarballs carry the files at the root (no top-level dir),
+# unlike the GitHub/videolan/gitlab archives: extract without stripping.
+[ -d "$SRC/aom-3.9.1" ] || { mkdir -p "$SRC/aom-3.9.1"; tar -xzf "$SRC/aom.tar.gz" -C "$SRC/aom-3.9.1"; }
 cmake -S "$SRC/aom-3.9.1" -B "$SRC/aom-build" -DCMAKE_INSTALL_PREFIX="$PFX" \
   -DBUILD_SHARED_LIBS=OFF -DENABLE_TESTS=OFF -DENABLE_TOOLS=OFF -DENABLE_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build "$SRC/aom-build" --parallel "$JOBS" >/dev/null
