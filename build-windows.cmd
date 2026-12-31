@@ -12,15 +12,18 @@ if not exist "%ROOT%\tools" mkdir "%ROOT%\tools"
 if not exist "%ROOT%\pref\lib" mkdir "%ROOT%\pref\lib"
 if not exist "%ROOT%\pref\include" mkdir "%ROOT%\pref\include"
 if not exist "%ROOT%\pref\lib\pkgconfig" mkdir "%ROOT%\pref\lib\pkgconfig"
-set PATH=%ROOT%\tools;C:\Program Files\Git\usr\bin;%PATH%
+set PATH=%ROOT%\tools;%PATH%;C:\Program Files\Git\usr\bin
 
 rem --- nasm + make (CI: choco; local: fall back to the chunkencoder winbuild tools) ---
 where nasm >nul 2>&1 || (
-  curl -sL -o "%ROOT%\tools\nasm.zip" https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/win64/nasm-2.16.03-win64.zip
-  if not exist "%ROOT%\tools\nasmx" mkdir "%ROOT%\tools\nasmx"
-  cd /d "%ROOT%\tools" && tar -xf nasm.zip -C nasmx
-  cd /d "%ROOT%"
-  copy /y "%ROOT%\tools\nasmx\nasm-2.16.03\nasm.exe" "%ROOT%\tools\nasm.exe" >nul
+  if exist "G:\Strata\chunkencoder\target\scratch\winbuild\tools\nasm.exe" (
+    copy /y "G:\Strata\chunkencoder\target\scratch\winbuild\tools\nasm.exe" "%ROOT%\tools\nasm.exe" >nul
+  ) else (
+    curl -sL -o "%ROOT%\tools\nasm.zip" https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/win64/nasm-2.16.03-win64.zip
+    if not exist "%ROOT%\tools\nasmx" mkdir "%ROOT%\tools\nasmx"
+    pwsh -NoProfile -Command "Expand-Archive -LiteralPath '%ROOT%\tools\nasm.zip' -DestinationPath '%ROOT%\tools\nasmx' -Force"
+    copy /y "%ROOT%\tools\nasmx\nasm-2.16.03\nasm.exe" "%ROOT%\tools\nasm.exe" >nul
+  )
 )
 where make >nul 2>&1 || (
   if exist "G:\Strata\chunkencoder\target\scratch\winbuild\tools\make.exe" copy /y "G:\Strata\chunkencoder\target\scratch\winbuild\tools\make.exe" "%ROOT%\tools\make.exe" >nul
@@ -127,7 +130,8 @@ rem --- pthreads-win32 (prebuilt x64; static libvmaf links pthreadVC2) ---
 if not exist "%ROOT%\pref\lib\pthreadVC2.lib" (
   curl -sL -o "%ROOT%\tools\pthreads.zip" https://sourceware.org/pub/pthreads-win32/pthreads-w32-2-9-1-release.zip
   if not exist "%ROOT%\tools\pthreadsx" mkdir "%ROOT%\tools\pthreadsx"
-  cd /d "%ROOT%\tools" && tar -xf pthreads.zip -C pthreadsx
+  if not exist "%ROOT%\tools\pthreadsx" mkdir "%ROOT%\tools\pthreadsx"
+  pwsh -NoProfile -Command "Expand-Archive -LiteralPath '%ROOT%\tools\pthreads.zip' -DestinationPath '%ROOT%\tools\pthreadsx' -Force"
   cd /d "%ROOT%"
   copy /y "%ROOT%\tools\pthreadsx\Pre-built.x64\pthreadVC2.lib" "%ROOT%\pref\lib\pthreadVC2.lib" >nul
 )
