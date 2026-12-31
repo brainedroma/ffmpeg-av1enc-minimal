@@ -118,9 +118,8 @@ X2_DIR=$(extract "x264.tar.bz2" "x264-*")
 # --- zimg (cmake) ---
 fetch "https://github.com/sekrit-twc/zimg/archive/refs/heads/master.tar.gz" "-" "zimg.tar.gz"
 ZI_DIR=$(extract "zimg.tar.gz" "zimg-*")
-cmake -S "$ZI_DIR" -B "$SRC/zimg-build" -DCMAKE_INSTALL_PREFIX="$PFX" -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
-cmake --build "$SRC/zimg-build" --parallel "$JOBS" >/dev/null
-cmake --install "$SRC/zimg-build" >/dev/null
+# zimg master is autotools (configure.ac + autogen.sh), there is no CMakeLists.txt.
+( cd "$ZI_DIR" && ./autogen.sh >/dev/null && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
 
 # --- libvmaf (meson; needs zimg installed first) ---
 fetch "https://github.com/Netflix/vmaf/archive/refs/heads/master.tar.gz" "-" "vmaf.tar.gz"
