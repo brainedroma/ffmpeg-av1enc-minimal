@@ -16,7 +16,7 @@ jobs:
             artifact: ffmpeg-windows
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
@@ -27,7 +27,7 @@ jobs:
           choco install -y nasm make git curl --no-progress
           call build-windows.cmd
         shell: cmd
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: |
@@ -37,3 +37,5 @@ jobs:
             FFmpeg-master/ffprobe.exe
             src/ffmpeg-master/ffmpeg
             src/ffmpeg-master/ffprobe
+
+
