@@ -53,7 +53,7 @@ run_stage() { # run_stage <name> <command...>
 fetch "https://download.savannah.gnu.org/releases/freetype/freetype-2.13.3.tar.xz" "-" "freetype.tar.xz"
 FT_DIR=$(extract "freetype.tar.xz" "freetype-2.13.3")
 run_stage freetype-configure cmake -S "$FT_DIR" -B "$SRC/freetype-build" -DCMAKE_INSTALL_PREFIX="$PFX" \
-  -DBUILD_SHARED_LIBS=OFF -DFT_WITH_ZLIB=OFF -DFT_WITH_PNG=OFF -DCMAKE_BUILD_TYPE=Release
+  -DBUILD_SHARED_LIBS=OFF -DFT_WITH_ZLIB=OFF -DFT_WITH_PNG=OFF -DFT_WITH_BZIP2=OFF -DCMAKE_BUILD_TYPE=Release
 run_stage freetype-build cmake --build "$SRC/freetype-build" --parallel "$JOBS"
 run_stage freetype-install cmake --install "$SRC/freetype-build"
 
