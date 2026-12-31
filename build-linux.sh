@@ -149,12 +149,13 @@ LB_DIR=$(extract "libbluray.tar.bz2" "libbluray-1.3.4")
 # Master tarball as of 2026-12-27 (the tree ChunkEncoder ships); live master drifts,
 # so no sha pin here - re-pin versions.txt after the first clean rebuild.
 fetch "https://github.com/FFmpeg/FFmpeg/archive/refs/heads/master.tar.gz" "-" "ffmpeg-master.tar.gz"
-if [ ! -f "$SRC/ffmpeg-master/configure" ]; then
-  rm -rf "$SRC/ffmpeg-master"
+# Build in FFmpeg-master directly: on case-insensitive mounts (DrvFs /mnt/g)
+# renaming FFmpeg-master to ffmpeg-master collides with itself.
+if [ ! -f "$SRC/FFmpeg-master/configure" ]; then
+  rm -rf "$SRC/FFmpeg-master"
   tar -xf "$SRC/ffmpeg-master.tar.gz" -C "$SRC"
-  mv "$SRC/FFmpeg-master" "$SRC/ffmpeg-master" 2>/dev/null || mv "$SRC"/FFmpeg-* "$SRC/ffmpeg-master"
 fi
-cd "$SRC/ffmpeg-master"
+cd "$SRC/FFmpeg-master"
 ./configure --prefix="$PFX" --disable-shared --enable-static --disable-doc --disable-network \
   --enable-gpl --enable-libvmaf --enable-libdav1d --enable-libsvtav1 --enable-libx264 \
   --enable-libaom --enable-libbluray --enable-libass --disable-x86asm --disable-everything \
@@ -171,4 +172,4 @@ cd "$SRC/ffmpeg-master"
   --extra-ldflags="-L$PFX/lib -L$PFX/lib/x86_64-linux-gnu -lzimg -lstdc++ -pthread" \
   --extra-libs="-lass -lharfbuzz -lfribidi -lunibreak -lfreetype -lpng16 -lz -lbz2 -lstdc++ -lgcc"
 make -j"$JOBS"
-echo "BUILD_OK: $SRC/ffmpeg-master/ffmpeg"
+echo "BUILD_OK: $SRC/FFmpeg-master/ffmpeg"
