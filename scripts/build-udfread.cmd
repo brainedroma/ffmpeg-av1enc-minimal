@@ -11,5 +11,8 @@ cl @udf.rsp /Fo"%ROOT%\udfobjs\ecma167.obj" "%ROOT%\udfread\src\ecma167.c" || ec
 cl @udf.rsp /Fo"%ROOT%\udfobjs\udfread-version.obj" "%ROOT%\udfread\src\udfread-version.c" || echo UDF_FAIL udfread-version
 cl @udf.rsp /Fo"%ROOT%\udfobjs\udfread.obj" "%ROOT%\udfread\src\udfread.c" || echo UDF_FAIL udfread
 if not exist "%ROOT%\pref\lib" mkdir "%ROOT%\pref\lib"
-lib /nologo /out:"%ROOT%\pref\lib\libudfread.lib" *.obj
+set OBJCNT=0
+for %%f in ("%ROOT%\udfobjs\*.obj") do set /a OBJCNT+=1
+if %OBJCNT% LSS 4 ( echo UDFREAD_OBJ_MISSING %OBJCNT%/4 & exit /b 1 )
+lib /nologo /out:"%ROOT%\pref\lib\libudfread.lib" *.obj || ( echo UDFREAD_LIB_FAIL & exit /b 1 )
 echo UDFREAD_WIN_OK

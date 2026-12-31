@@ -13,7 +13,7 @@ JOBS=$(nproc)
 
 fetch() { # fetch <url> <sha256-or--> <file>
   local url="$1" sha="$2" out="$SRC/$3"
-  if [ ! -f "$out" ]; then curl -sL -o "$out" "$url"; fi
+  if [ ! -f "$out" ]; then curl -fSL --retry 3 -o "$out" "$url"; fi
   if [ "$sha" != "-" ]; then echo "$sha  $out" | sha256sum -c - >/dev/null; fi
 }
 

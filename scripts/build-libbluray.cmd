@@ -74,4 +74,9 @@ cl @blb.rsp /Fo"%ROOT%\blbobjs\stub_file.obj" "%ROOT%\libbluray-1.3.4\src\file\f
 cl @blb.rsp /Fo"%ROOT%\blbobjs\stub_filesystem.obj" "%ROOT%\libbluray-1.3.4\src\file\filesystem.c" || echo BLB_FAIL stub_filesystem
 cl @blb.rsp /Fo"%ROOT%\blbobjs\stub_mount.obj" "%ROOT%\libbluray-1.3.4\src\file\mount.c" || echo BLB_FAIL stub_mount
 cl @blb.rsp /Fo"%ROOT%\blbobjs\stub_jni_stubs.obj" "%ROOT%\extra_inc\jni_stubs.c" || echo BLB_FAIL stub_jni_stubs
-lib /nologo /out:"%ROOT%\pref\lib\libbluray.lib" *.obj
+set OBJCNT=0
+for %%f in ("%ROOT%\blbobjs\*.obj") do set /a OBJCNT+=1
+rem 52 sources: libbluray's cl-built tree (bluray.c .. jni_stubs.c).
+if %OBJCNT% LSS 52 ( echo BLB_OBJ_MISSING %OBJCNT%/52 & exit /b 1 )
+lib /nologo /out:"%ROOT%\pref\lib\libbluray.lib" *.obj || ( echo BLB_LIB_FAIL & exit /b 1 )
+echo LIBBLURAY_WIN_OK

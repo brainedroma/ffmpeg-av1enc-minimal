@@ -38,8 +38,8 @@ jobs:
             prefix/bin/ffmpeg*
             FFmpeg-master/ffmpeg.exe
             FFmpeg-master/ffprobe.exe
-            src/ffmpeg-master/ffmpeg
-            src/ffmpeg-master/ffprobe
+            src/FFmpeg-master/ffmpeg
+            src/FFmpeg-master/ffprobe
 
   # Tag runs also publish the two binaries as a GitHub release, so
   # chunk-encoder's ci.yml can download a pinned tag into vendor/ (the
@@ -57,10 +57,11 @@ jobs:
           merge-multiple: true
           path: dist
       - name: Package
+        # merge-multiple keeps each artifact's workspace-relative layout:
+        # linux binaries land in dist/src/FFmpeg-master/, windows ones in dist/dist/.
         run: |
-          cd dist
-          zip -j ffmpeg-linux.zip ffmpeg
-          zip -j ffmpeg-windows.zip ffmpeg.exe ffprobe.exe
+          zip -j dist/ffmpeg-linux.zip $(find dist -type f -name ffmpeg | head -1)
+          zip -j dist/ffmpeg-windows.zip $(find dist -type f \( -name ffmpeg.exe -o -name ffprobe.exe \))
       - name: Create release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

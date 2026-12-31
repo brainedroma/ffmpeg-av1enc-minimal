@@ -25,7 +25,7 @@ where nasm >nul 2>&1 || (
   if exist "G:\Strata\chunkencoder\target\scratch\winbuild\tools\nasm.exe" (
     copy /y "G:\Strata\chunkencoder\target\scratch\winbuild\tools\nasm.exe" "%ROOT%\tools\nasm.exe" >nul
   ) else (
-    curl -sL -o "%ROOT%\tools\nasm.zip" https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/win64/nasm-2.16.03-win64.zip
+    curl -fSL --retry 3 -o "%ROOT%\tools\nasm.zip" https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/win64/nasm-2.16.03-win64.zip
     if not exist "%ROOT%\tools\nasmx" mkdir "%ROOT%\tools\nasmx"
     pwsh -NoProfile -Command "Expand-Archive -LiteralPath '%ROOT%\tools\nasm.zip' -DestinationPath '%ROOT%\tools\nasmx' -Force"
     copy /y "%ROOT%\tools\nasmx\nasm-2.16.03\nasm.exe" "%ROOT%\tools\nasm.exe" >nul
@@ -44,7 +44,7 @@ if not exist "%ROOT%\vcpkg\vcpkg.exe" (
   git clone --depth 1 https://github.com/microsoft/vcpkg.git "%ROOT%\vcpkg"
   call "%ROOT%\vcpkg\bootstrap-vcpkg.bat" -disableMetrics
 )
-"%ROOT%\vcpkg\vcpkg.exe" install freetype harfbuzz fribidi libunibreak libass --triplet x64-windows-static-md
+"%ROOT%\vcpkg\vcpkg.exe" install freetype harfbuzz fribidi libunibreak libass --triplet x64-windows-static-md || exit /b 1
 
 rem --- meson/ninja via pip (user Scripts dir, resolved dynamically) ---
 py -m pip install --user --quiet meson ninja
@@ -55,24 +55,25 @@ if not exist "%ROOT%\src" mkdir "%ROOT%\src"
 
 rem --- dav1d (meson) ---
 if not exist "%ROOT%\src\dav1d-1.5.1" (
-  curl -sL -o "%ROOT%\src\dav1d.tar.bz2" https://code.videolan.org/videolan/dav1d/-/archive/1.5.1/dav1d-1.5.1.tar.bz2
+  curl -fSL --retry 3 -o "%ROOT%\src\dav1d.tar.bz2" https://code.videolan.org/videolan/dav1d/-/archive/1.5.1/dav1d-1.5.1.tar.bz2
   cd /d "%ROOT%\src" && tar --force-local -xjf dav1d.tar.bz2 -C .
   cd /d "%ROOT%"
 )
 rem The CI run once reached meson with an empty dav1d dir (tarball never
 rem unpacked); retry the download+extract once if meson.build is missing.
 if not exist "%ROOT%\src\dav1d-1.5.1\meson.build" (
-  curl -sL -o "%ROOT%\src\dav1d.tar.bz2" https://code.videolan.org/videolan/dav1d/-/archive/1.5.1/dav1d-1.5.1.tar.bz2
+  curl -fSL --retry 3 -o "%ROOT%\src\dav1d.tar.bz2" https://code.videolan.org/videolan/dav1d/-/archive/1.5.1/dav1d-1.5.1.tar.bz2
   cd /d "%ROOT%\src" && tar --force-local -xjf dav1d.tar.bz2 -C .
   cd /d "%ROOT%"
 )
 cd /d "%ROOT%\src\dav1d-1.5.1"
 rem Drop any build dir left by a linux run: its build.ninja records /usr/bin/python3.
 if exist build rmdir /s /q build
-meson setup build --prefix="%ROOT%\pref" --default-library=static
-ninja -C build && ninja -C build install
+meson setup build --prefix="%ROOT%\pref" --default-library=static || exit /b 1
+ninja -C build || exit /b 1
+ninja -C build install || exit /b 1
 rem meson names the static lib libdav1d.a; the pc shim (and ffmpeg) want dav1d.lib.
-copy /y "%ROOT%\pref\lib\libdav1d.a" "%ROOT%\pref\lib\dav1d.lib" >nul
+copy /y "%ROOT%\pref\lib\libdav1d.a" "%ROOT%\pref\lib\dav1d.lib" >nul || exit /b 1
 
 rem --- zimg (msbuild _msvc projects; the repo has NO CMakeLists.txt) ---
 if not exist "%ROOT%\src\zimg\graphengine\graphengine\cpuinfo.cpp" (
@@ -81,6 +82,7 @@ if not exist "%ROOT%\src\zimg\graphengine\graphengine\cpuinfo.cpp" (
 )
 msbuild "%ROOT%\src\zimg\_msvc\zimg\zimg.vcxproj" -p:Configuration=Release -p:Platform=x64 -p:PlatformToolset=v143 -m -v:m || exit /b 1
 for /f "usebackq delims=" %%f in (`dir /b /s "%ROOT%\src\zimg\_msvc\z.lib" 2^>nul`) do copy /y "%%f" "%ROOT%\pref\lib\zimg.lib" >nul
+if not exist "%ROOT%\pref\lib\zimg.lib" ( echo ZIMG_LIB_MISSING & exit /b 1 )
 xcopy /y /q /i "%ROOT%\src\zimg\src\zimg\api\*" "%ROOT%\pref\include\" >nul
 rem zimg.pc so libvmaf's meson picks zimg up (HDR ICtCp conversion lives in libvmaf).
 > "%ROOT%\pref\lib\pkgconfig\zimg.pc" echo prefix=%ROOT:\=/%/pref
@@ -100,36 +102,38 @@ if not exist "%ROOT%\src\vmaf" (
 )
 cd /d "%ROOT%\src\vmaf\libvmaf"
 if exist build rmdir /s /q build
-meson setup build --prefix="%ROOT%\pref" --default-library=static
-ninja -C build && ninja -C build install
+meson setup build --prefix="%ROOT%\pref" --default-library=static || exit /b 1
+ninja -C build || exit /b 1
+ninja -C build install || exit /b 1
 rem meson names it vmaf.lib here; the shim (and ffmpeg) want libvmaf.lib.
-copy /y "%ROOT%\pref\lib\vmaf.lib" "%ROOT%\pref\lib\libvmaf.lib" >nul
+copy /y "%ROOT%\pref\lib\vmaf.lib" "%ROOT%\pref\lib\libvmaf.lib" >nul || exit /b 1
 
 rem --- aom (cmake; googlesource clone has files at the root) ---
 if not exist "%ROOT%\src\aom\CMakeLists.txt" git clone --depth 1 https://aomedia.googlesource.com/aom "%ROOT%\src\aom"
-cmake -S "%ROOT%\src\aom" -B "%ROOT%\src\aombuild" -DCMAKE_INSTALL_PREFIX="%ROOT%\pref" -DBUILD_SHARED_LIBS=OFF -DENABLE_TESTS=OFF -DENABLE_TOOLS=OFF -DCMAKE_BUILD_TYPE=Release
-cmake --build "%ROOT%\src\aombuild" --config Release --parallel
-cmake --install "%ROOT%\src\aombuild" --config Release
+cmake -S "%ROOT%\src\aom" -B "%ROOT%\src\aombuild" -DCMAKE_INSTALL_PREFIX="%ROOT%\pref" -DBUILD_SHARED_LIBS=OFF -DENABLE_TESTS=OFF -DENABLE_TOOLS=OFF -DCMAKE_BUILD_TYPE=Release || exit /b 1
+cmake --build "%ROOT%\src\aombuild" --config Release --parallel || exit /b 1
+cmake --install "%ROOT%\src\aombuild" --config Release || exit /b 1
 
 rem --- svt-av1 (cmake; v4.3.0 puts CMakeLists.txt at the repo ROOT, Build/ has only helpers) ---
 if not exist "%ROOT%\src\svt\CMakeLists.txt" git clone --depth 1 --branch v4.3.0 https://gitlab.com/AOMediaCodec/SVT-AV1.git "%ROOT%\src\svt"
-cmake -S "%ROOT%\src\svt" -B "%ROOT%\src\svtbuild" -DCMAKE_INSTALL_PREFIX="%ROOT%\pref" -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
-cmake --build "%ROOT%\src\svtbuild" --config Release --parallel
-cmake --install "%ROOT%\src\svtbuild" --config Release
+cmake -S "%ROOT%\src\svt" -B "%ROOT%\src\svtbuild" -DCMAKE_INSTALL_PREFIX="%ROOT%\pref" -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release || exit /b 1
+cmake --build "%ROOT%\src\svtbuild" --config Release --parallel || exit /b 1
+cmake --install "%ROOT%\src\svtbuild" --config Release || exit /b 1
 
 rem --- x264 (autotools via Git sh + cl) ---
 if not exist "%ROOT%\x264-stable" (
-  curl -sL -o "%ROOT%\src\x264.tar.bz2" https://code.videolan.org/videolan/x264/-/archive/stable/x264-stable.tar.bz2
+  curl -fSL --retry 3 -o "%ROOT%\src\x264.tar.bz2" https://code.videolan.org/videolan/x264/-/archive/stable/x264-stable.tar.bz2
   cd /d "%ROOT%" && tar --force-local -xjf src\x264.tar.bz2 -C .
   if not exist "%ROOT%\x264-stable" for /d %%d in ("%ROOT%\x264-*") do move "%%d" "%ROOT%\x264-stable" >nul
 )
-call "%ROOT%\scripts\build-x264.cmd"
+call "%ROOT%\scripts\build-x264.cmd" || exit /b 1
+if not exist "%ROOT%\pref\lib\libx264.lib" ( echo X264_LIB_MISSING & exit /b 1 )
 xcopy /y /q "%ROOT%\x264out\lib\*.lib" "%ROOT%\pref\lib\" >nul
 copy /y "%ROOT%\x264out\include\*" "%ROOT%\pref\include\" >nul
 
 rem --- udfread (cl-built; rsp generated by the script) ---
 if not exist "%ROOT%\udfread\src\udfread.c" (
-  curl -sL -o "%ROOT%\src\udfread.tar.bz2" https://code.videolan.org/videolan/libudfread/-/archive/1.1.2/libudfread-1.1.2.tar.bz2
+  curl -fSL --retry 3 -o "%ROOT%\src\udfread.tar.bz2" https://code.videolan.org/videolan/libudfread/-/archive/1.1.2/libudfread-1.1.2.tar.bz2
   cd /d "%ROOT%\src" && tar --force-local -xjf udfread.tar.bz2 -C .
   cd /d "%ROOT%"
   move "%ROOT%\src\libudfread-1.1.2" "%ROOT%\udfread" >nul
@@ -138,12 +142,13 @@ rem bluray's udf_fs.c takes the #else branch (no HAVE_LIBUDFREAD) and includes
 rem "udfread.h"/"blockinput.h" from -I %ROOT%\udfread; the tarball keeps them in
 rem src/, so stage them flat like winbuild's tree had them.
 xcopy /y /q "%ROOT%\udfread\src\*.h" "%ROOT%\udfread\" >nul
-call "%ROOT%\scripts\build-udfread.cmd"
+call "%ROOT%\scripts\build-udfread.cmd" || exit /b 1
+if not exist "%ROOT%\pref\lib\libudfread.lib" ( echo UDFREAD_LIB_MISSING & exit /b 1 )
 copy /y "%ROOT%\udfread\udfread.h" "%ROOT%\pref\include\" >nul
 
 rem --- libbluray (autotools via Git sh + cl, no bdjava jar, no xml2/fontconfig) ---
 if not exist "%ROOT%\libbluray-1.3.4" (
-  curl -sL -o "%ROOT%\src\libbluray.tar.bz2" https://download.videolan.org/pub/videolan/libbluray/1.3.4/libbluray-1.3.4.tar.bz2
+  curl -fSL --retry 3 -o "%ROOT%\src\libbluray.tar.bz2" https://download.videolan.org/pub/videolan/libbluray/1.3.4/libbluray-1.3.4.tar.bz2
   cd /d "%ROOT%\src" && tar --force-local -xjf libbluray.tar.bz2 -C .
   move "%ROOT%\src\libbluray-1.3.4" "%ROOT%\libbluray-1.3.4" >nul
 )
@@ -153,35 +158,30 @@ rem which is what makes the cl-built tree compile without those dependencies.
 copy /y "%ROOT%\scripts\blb_config.h" "%ROOT%\libbluray-1.3.4\config.h" >nul
 if not exist "%ROOT%\pref\include\udfread" mkdir "%ROOT%\pref\include\udfread"
 copy /y "%ROOT%\udfread\src\udfread.h" "%ROOT%\pref\include\udfread\udfread.h" >nul
-call "%ROOT%\scripts\build-libbluray.cmd"
+call "%ROOT%\scripts\build-libbluray.cmd" || exit /b 1
+if not exist "%ROOT%\pref\lib\libbluray.lib" ( echo BLB_LIB_MISSING & exit /b 1 )
 xcopy /y /q /i "%ROOT%\libbluray-1.3.4\src\libbluray\*.h" "%ROOT%\pref\include\libbluray\" >nul
-copy /y "%ROOT%\blupref\lib\libbluray.lib" "%ROOT%\pref\lib\" >nul
-xcopy /y /q /i "%ROOT%\blupref\include\*" "%ROOT%\pref\include\" >nul
 
-rem --- pthreads-win32 (prebuilt x64; static libvmaf links pthreadVC2) ---
-if not exist "%ROOT%\pref\lib\pthreadVC2.lib" (
-  curl -sL -o "%ROOT%\tools\pthreads.zip" https://sourceware.org/pub/pthreads-win32/pthreads-w32-2-9-1-release.zip
-  if not exist "%ROOT%\tools\pthreadsx" mkdir "%ROOT%\tools\pthreadsx"
-  if not exist "%ROOT%\tools\pthreadsx" mkdir "%ROOT%\tools\pthreadsx"
-  pwsh -NoProfile -Command "Expand-Archive -LiteralPath '%ROOT%\tools\pthreads.zip' -DestinationPath '%ROOT%\tools\pthreadsx' -Force"
-  cd /d "%ROOT%"
+rem --- pthreads-win32 (static libpthreadVC3.a; static libvmaf links it) ---
+if not exist "%ROOT%\pref\lib\libpthreadVC3.a" (
   rem pthreads-win32 2.9.1's pthreadVC2.lib carries __imp_ import stubs bound to
 rem pthreadVC2.dll; winbuild's 2.9.x static libpthreadVC3.a implements the
 rem symbols outright, which is what keeps ffmpeg.exe free of a dll dependency.
-copy /y "%ROOT%\scripts\libpthreadVC3.a" "%ROOT%\pref\lib\libpthreadVC3.a" >nul
+copy /y "%ROOT%\scripts\libpthreadVC3.a" "%ROOT%\pref\lib\libpthreadVC3.a" >nul || exit /b 1
 )
 
 rem --- ffmpeg ---
 if not exist "%ROOT%\FFmpeg-master" (
-  curl -sL -o "%ROOT%\src\ffmpeg-master.tar.gz" https://github.com/FFmpeg/FFmpeg/archive/refs/heads/master.tar.gz
+  curl -fSL --retry 3 -o "%ROOT%\src\ffmpeg-master.tar.gz" https://github.com/FFmpeg/FFmpeg/archive/refs/heads/master.tar.gz
   cd /d "%ROOT%\src" && tar --force-local -xzf ffmpeg-master.tar.gz -C .
   move "%ROOT%\src\FFmpeg-master" "%ROOT%\FFmpeg-master"
 )
 copy /y "%ROOT%\scripts\pc.cmd" "%ROOT%\pc.cmd" >nul
 copy /y "%ROOT%\scripts\pc.ps1" "%ROOT%\pc.ps1" >nul
-call "%ROOT%\scripts\build-ffmpeg.cmd"
+call "%ROOT%\scripts\build-ffmpeg.cmd" || exit /b 1
+if not exist "%ROOT%\FFmpeg-master\ffmpeg.exe" ( echo FFMPEG_EXE_MISSING & exit /b 1 )
 if not exist "%ROOT%\dist" mkdir "%ROOT%\dist"
-copy /y "%ROOT%\FFmpeg-master\ffmpeg.exe" "%ROOT%\dist\ffmpeg.exe"
-copy /y "%ROOT%\FFmpeg-master\ffprobe.exe" "%ROOT%\dist\ffprobe.exe"
+copy /y "%ROOT%\FFmpeg-master\ffmpeg.exe" "%ROOT%\dist\ffmpeg.exe" || exit /b 1
+copy /y "%ROOT%\FFmpeg-master\ffprobe.exe" "%ROOT%\dist\ffprobe.exe" || exit /b 1
 echo WINDOWS_BUILD_OK
 
