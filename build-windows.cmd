@@ -14,12 +14,9 @@ if not exist "%ROOT%\pref\include" mkdir "%ROOT%\pref\include"
 if not exist "%ROOT%\pref\lib\pkgconfig" mkdir "%ROOT%\pref\lib\pkgconfig"
 set PATH=%ROOT%\tools;%PATH%;C:\Program Files\Git\usr\bin
 rem cmake: CI has it preinstalled; local machines may not (winbuild fallback)
-where cmake >nul 2>&1 || (
-  if exist "G:\Strata\chunkencoder\target\scratch\winbuild\tools\cmake-3.31.2-windows-x86_64\bin\cmake.exe" (
-    xcopy /y /q /i "G:\Strata\chunkencoder\target\scratch\winbuild\tools\cmake-3.31.2-windows-x86_64\*" "%ROOT%\tools\cmake\" >nul
-    set PATH=%ROOT%\tools\cmake\bin;%PATH%
-  )
-)
+where cmake >nul 2>&1 && set HAVECMAKE=1
+if not defined HAVECMAKE if exist "G:\Strata\chunkencoder\target\scratch\winbuild\tools\cmake-3.31.2-windows-x86_64\bin\cmake.exe" pwsh -NoProfile -Command "Copy-Item -Recurse -Force 'G:\Strata\chunkencoder\target\scratch\winbuild\tools\cmake-3.31.2-windows-x86_64\*' 'G:\Strata\ffmpeg-av1enc-minimal\tools\cmake\'"
+if not defined HAVECMAKE set PATH=%ROOT%\tools\cmake\bin;%PATH%
 
 rem --- nasm + make (CI: choco; local: fall back to the chunkencoder winbuild tools) ---
 where nasm >nul 2>&1 || (
