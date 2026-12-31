@@ -135,7 +135,7 @@ VM_DIR=$(extract "vmaf.tar.gz" "vmaf-*")
 # --- udfread 1.1.2 + libbluray 1.3.4 (autotools) ---
 fetch "https://code.videolan.org/videolan/libudfread/-/archive/1.1.2/libudfread-1.1.2.tar.bz2" "-" "udfread.tar.bz2"
 UD_DIR=$(extract "udfread.tar.bz2" "libudfread-*")
-( cd "$UD_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+( cd "$UD_DIR" && if [ ! -f configure ]; then if [ -f autogen.sh ]; then ./autogen.sh >/dev/null; else autoreconf -i >/dev/null; fi; fi && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
 fetch "https://download.videolan.org/pub/videolan/libbluray/1.3.4/libbluray-1.3.4.tar.bz2" "-" "libbluray.tar.bz2"
 LB_DIR=$(extract "libbluray.tar.bz2" "libbluray-1.3.4")
 ( cd "$LB_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static --disable-examples >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
