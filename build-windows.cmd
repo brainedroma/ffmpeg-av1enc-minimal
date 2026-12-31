@@ -179,6 +179,9 @@ if not exist "%ROOT%\udfread\src\udfread.c" (
     cd /d "%ROOT%\src" && tar -xjf udfread.tar.bz2 -C .
   )
   cd /d "%ROOT%"
+  rem On CI the checkout may already contain a partial udfread/ tree; move
+  rem would then NEST the extraction inside it. Clear the target first.
+  if exist "%ROOT%\udfread" rmdir /s /q "%ROOT%\udfread"
   move "%ROOT%\src\libudfread-1.1.2" "%ROOT%\udfread" >nul
 )
 if not exist "%ROOT%\udfread\src\udfread.c" ( echo UDFREAD_SRC_MISSING & exit /b 1 )

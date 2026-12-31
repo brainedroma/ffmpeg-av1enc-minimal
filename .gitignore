@@ -9,6 +9,7 @@ vcpkg/
 pref/
 tools/
 udfobjs/
+udfread/
 x264-stable/
 x264out/
 libbluray-1.3.4/
