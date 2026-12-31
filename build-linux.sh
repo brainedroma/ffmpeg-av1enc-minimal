@@ -143,7 +143,7 @@ LX_DIR=$(extract "libxml2.tar.xz" "libxml2-2.12.10")
 
 fetch "https://download.videolan.org/pub/videolan/libbluray/1.3.4/libbluray-1.3.4.tar.bz2" "-" "libbluray.tar.bz2"
 LB_DIR=$(extract "libbluray.tar.bz2" "libbluray-1.3.4")
-( cd "$LB_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static --disable-examples >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+( cd "$LB_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static --disable-examples --disable-bdjava-jar >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
 
 # --- ffmpeg ---
 # Master tarball as of 2026-12-27 (the tree ChunkEncoder ships); live master drifts,
