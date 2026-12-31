@@ -112,7 +112,8 @@ copy /y "%ROOT%\udfread\udfread.h" "%ROOT%\pref\include\" >nul
 rem --- libbluray (autotools via Git sh + cl, no bdjava jar, no xml2/fontconfig) ---
 if not exist "%ROOT%\libbluray-1.3.4" (
   curl -sL -o "%ROOT%\src\libbluray.tar.bz2" https://download.videolan.org/pub/videolan/libbluray/1.3.4/libbluray-1.3.4.tar.bz2
-  tar --force-local -xjf "%ROOT%\src\libbluray.tar.bz2" -C "%ROOT%"
+  tar --force-local -xjf "%ROOT%\src\libbluray.tar.bz2" -C "%ROOT%\src"
+  move "%ROOT%\src\libbluray-1.3.4" "%ROOT%\libbluray-1.3.4" >nul
 )
 call "%ROOT%\scripts\build-libbluray.cmd"
 copy /y "%ROOT%\blupref\lib\libbluray.lib" "%ROOT%\pref\lib\" >nul
