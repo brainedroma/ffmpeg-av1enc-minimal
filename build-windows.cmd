@@ -50,6 +50,8 @@ rem --- meson/ninja via pip (user Scripts dir, resolved dynamically) ---
 py -m pip install --user --quiet meson ninja
 for /f "usebackq delims=" %%p in (`py -c "import sysconfig;print(sysconfig.get_path('scripts','nt_user'))"`) do set "PATH=%%p;%PATH%"
 set PKG_CONFIG_PATH=%ROOT%\pref\lib\pkgconfig;%ROOT%\vcpkg\installed\x64-windows-static-md\lib\pkgconfig
+where meson >nul 2>&1 || ( echo MESON_NOT_ON_PATH & exit /b 1 )
+echo === STAGE: toolchain === & meson --version & ninja --version
 
 if not exist "%ROOT%\src" mkdir "%ROOT%\src"
 
@@ -70,8 +72,11 @@ if not exist "%ROOT%\src\dav1d-1.5.1\meson.build" ( echo DAV1D_SRC_MISSING & exi
 cd /d "%ROOT%\src\dav1d-1.5.1"
 rem Drop any build dir left by a linux run: its build.ninja records /usr/bin/python3.
 if exist build rmdir /s /q build
+echo === STAGE: dav1d meson setup ===
 meson setup build --prefix="%ROOT%\pref" --default-library=static || exit /b 1
+echo === STAGE: dav1d ninja build ===
 ninja -C build || exit /b 1
+echo === STAGE: dav1d ninja install ===
 ninja -C build install || exit /b 1
 rem meson names the static lib libdav1d.a; the pc shim (and ffmpeg) want dav1d.lib.
 copy /y "%ROOT%\pref\lib\libdav1d.a" "%ROOT%\pref\lib\dav1d.lib" >nul || exit /b 1
@@ -103,19 +108,24 @@ if not exist "%ROOT%\src\vmaf" (
 )
 cd /d "%ROOT%\src\vmaf\libvmaf"
 if exist build rmdir /s /q build
+echo === STAGE: libvmaf meson setup ===
 meson setup build --prefix="%ROOT%\pref" --default-library=static || exit /b 1
+echo === STAGE: libvmaf ninja build ===
 ninja -C build || exit /b 1
+echo === STAGE: libvmaf ninja install ===
 ninja -C build install || exit /b 1
 rem meson names it vmaf.lib here; the shim (and ffmpeg) want libvmaf.lib.
 copy /y "%ROOT%\pref\lib\vmaf.lib" "%ROOT%\pref\lib\libvmaf.lib" >nul || exit /b 1
 
 rem --- aom (cmake; googlesource clone has files at the root) ---
+echo === STAGE: aom cmake ===
 if not exist "%ROOT%\src\aom\CMakeLists.txt" git clone --depth 1 https://aomedia.googlesource.com/aom "%ROOT%\src\aom"
 cmake -S "%ROOT%\src\aom" -B "%ROOT%\src\aombuild" -DCMAKE_INSTALL_PREFIX="%ROOT%\pref" -DBUILD_SHARED_LIBS=OFF -DENABLE_TESTS=OFF -DENABLE_TOOLS=OFF -DCMAKE_BUILD_TYPE=Release || exit /b 1
 cmake --build "%ROOT%\src\aombuild" --config Release --parallel || exit /b 1
 cmake --install "%ROOT%\src\aombuild" --config Release || exit /b 1
 
 rem --- svt-av1 (cmake; v4.3.0 puts CMakeLists.txt at the repo ROOT, Build/ has only helpers) ---
+echo === STAGE: svt-av1 cmake ===
 if not exist "%ROOT%\src\svt\CMakeLists.txt" git clone --depth 1 --branch v4.3.0 https://gitlab.com/AOMediaCodec/SVT-AV1.git "%ROOT%\src\svt"
 cmake -S "%ROOT%\src\svt" -B "%ROOT%\src\svtbuild" -DCMAKE_INSTALL_PREFIX="%ROOT%\pref" -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release || exit /b 1
 cmake --build "%ROOT%\src\svtbuild" --config Release --parallel || exit /b 1
@@ -128,6 +138,7 @@ if not exist "%ROOT%\x264-stable" (
   if not exist "%ROOT%\x264-stable" for /d %%d in ("%ROOT%\x264-*") do move "%%d" "%ROOT%\x264-stable" >nul
 )
 if not exist "%ROOT%\x264-stable\configure" ( echo X264_SRC_MISSING & exit /b 1 )
+echo === STAGE: x264 configure+make (logs: x264_cfg.log, x264_build.log) ===
 call "%ROOT%\scripts\build-x264.cmd" || exit /b 1
 if not exist "%ROOT%\pref\lib\libx264.lib" ( echo X264_LIB_MISSING & exit /b 1 )
 xcopy /y /q "%ROOT%\x264out\lib\*.lib" "%ROOT%\pref\lib\" >nul
@@ -150,6 +161,7 @@ rem bluray's udf_fs.c takes the #else branch (no HAVE_LIBUDFREAD) and includes
 rem "udfread.h"/"blockinput.h" from -I %ROOT%\udfread; the tarball keeps them in
 rem src/, so stage them flat like winbuild's tree had them.
 xcopy /y /q "%ROOT%\udfread\src\*.h" "%ROOT%\udfread\" >nul
+echo === STAGE: udfread ===
 call "%ROOT%\scripts\build-udfread.cmd" || exit /b 1
 if not exist "%ROOT%\pref\lib\libudfread.lib" ( echo UDFREAD_LIB_MISSING & exit /b 1 )
 copy /y "%ROOT%\udfread\udfread.h" "%ROOT%\pref\include\" >nul
@@ -171,6 +183,7 @@ rem build-linux.sh does; idempotent (bd_dec_init no longer matches \bdec_init\b)
 pwsh -NoProfile -Command "Get-ChildItem -Path '%ROOT:\=/%/libbluray-1.3.4/src' -Recurse -File | Where-Object { $_.Extension -in '.c','.h' } | ForEach-Object { $t = Get-Content -Raw $_.FullName; if ($t -match '\bdec_init\b') { $t = $t -replace '\bdec_init\b','bd_dec_init'; Set-Content -Path $_.FullName -Value $t -NoNewline } }" || exit /b 1
 if not exist "%ROOT%\pref\include\udfread" mkdir "%ROOT%\pref\include\udfread"
 copy /y "%ROOT%\udfread\src\udfread.h" "%ROOT%\pref\include\udfread\udfread.h" >nul
+echo === STAGE: libbluray ===
 call "%ROOT%\scripts\build-libbluray.cmd" || exit /b 1
 if not exist "%ROOT%\pref\lib\libbluray.lib" ( echo BLB_LIB_MISSING & exit /b 1 )
 xcopy /y /q /i "%ROOT%\libbluray-1.3.4\src\libbluray\*.h" "%ROOT%\pref\include\libbluray\" >nul
@@ -192,6 +205,7 @@ if not exist "%ROOT%\FFmpeg-master" (
 if not exist "%ROOT%\FFmpeg-master\configure" ( echo FFMPEG_SRC_MISSING & exit /b 1 )
 copy /y "%ROOT%\scripts\pc.cmd" "%ROOT%\pc.cmd" >nul
 copy /y "%ROOT%\scripts\pc.ps1" "%ROOT%\pc.ps1" >nul
+echo === STAGE: ffmpeg configure+make (logs: ff_cfg.log, ff_build.log) ===
 call "%ROOT%\scripts\build-ffmpeg.cmd" || exit /b 1
 if not exist "%ROOT%\FFmpeg-master\ffmpeg.exe" ( echo FFMPEG_EXE_MISSING & exit /b 1 )
 if not exist "%ROOT%\dist" mkdir "%ROOT%\dist"
