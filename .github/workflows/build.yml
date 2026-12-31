@@ -1,6 +1,9 @@
 name: build
 on:
   push:
+    # main pushes keep the default-branch cache warm; tag runs can restore it
+    # (GitHub allows restoring from the current branch OR the default branch).
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 jobs:
@@ -20,6 +23,30 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
+      # Build-tree cache: the scripts skip any stage whose output already
+      # exists (see the "cached" guards in build-windows.cmd / build-linux.sh),
+      # so a hit turns a ~30 min windows run into ~5 min (ffmpeg link only).
+      # Exact keys, no restore-keys: a script change must force a full rebuild
+      # rather than mix stale libs with new ones.
+      - if: runner.os == 'Linux'
+        uses: actions/cache@v5
+        with:
+          path: |
+            prefix
+            src
+            tools_bin
+          key: linux-build-${{ hashFiles('build-linux.sh') }}
+      - if: runner.os == 'Windows'
+        uses: actions/cache@v5
+        with:
+          path: |
+            vcpkg
+            pref
+            src
+            x264-stable
+            x264out
+            FFmpeg-master
+          key: win-build-${{ hashFiles('build-windows.cmd', 'scripts/build-x264.cmd', 'scripts/build-udfread.cmd', 'scripts/build-libbluray.cmd', 'scripts/build-ffmpeg.cmd', 'scripts/pc.ps1') }}
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update

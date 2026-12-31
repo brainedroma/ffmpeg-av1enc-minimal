@@ -1,7 +1,11 @@
 @echo off
 rem udfread 1.1.2 built straight with cl (the cgit archive ships no configure).
 rem Generates the response files in udfobjs so the script is self-contained.
-for /d %%d in ("C:\Program Files\Microsoft Visual Studio\2022\*") do @if exist "%%~fd\VC\Auxiliary\Build\vcvars64.bat" call "%%~fd\VC\Auxiliary\Build\vcvars64.bat" >nul
+rem vcvars only when cl is missing: build-windows.cmd already ran it, and each
+rem extra vcvars call APPENDS the whole MSVC/SDK path set to PATH - by the 3rd
+rem call on the CI runner the internal set line exceeds cmd's 8191-char limit
+rem ("The input line is too long", v0.1.10 run 53003142042).
+where cl >nul 2>&1 || for /d %%d in ("C:\Program Files\Microsoft Visual Studio\2022\*") do @if exist "%%~fd\VC\Auxiliary\Build\vcvars64.bat" call "%%~fd\VC\Auxiliary\Build\vcvars64.bat" >nul
 if not exist "%ROOT%\udfobjs" mkdir "%ROOT%\udfobjs"
 cd /d "%ROOT%\udfobjs"
 > udf.rsp echo /c /O2 /MT /DWIN32 /D_CRT_SECURE_NO_WARNINGS /Dssize_t=__int64 /I"%ROOT%\udfread\src"

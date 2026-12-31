@@ -1,5 +1,7 @@
 @echo off
-for /d %%d in ("C:\Program Files\Microsoft Visual Studio\2022\*") do @if exist "%%~fd\VC\Auxiliary\Build\vcvars64.bat" call "%%~fd\VC\Auxiliary\Build\vcvars64.bat" >nul
+rem vcvars only when cl is missing (see build-udfread.cmd: repeated calls bloat
+rem PATH past cmd's 8191-char line limit on the CI runner).
+where cl >nul 2>&1 || for /d %%d in ("C:\Program Files\Microsoft Visual Studio\2022\*") do @if exist "%%~fd\VC\Auxiliary\Build\vcvars64.bat" call "%%~fd\VC\Auxiliary\Build\vcvars64.bat" >nul
 set PATH=%ROOT%\tools;%PATH%;C:\Program Files\Git\usr\bin
 cd /d %ROOT%\x264-stable
 set CC=cl
