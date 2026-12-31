@@ -141,6 +141,16 @@ fetch "https://download.gnome.org/sources/libxml2/2.12/libxml2-2.12.10.tar.xz" "
 LX_DIR=$(extract "libxml2.tar.xz" "libxml2-2.12.10")
 ( cd "$LX_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static --without-python --with-zlib >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
 
+# --- expat (fontconfig dependency; static) ---
+fetch "https://github.com/libexpat/libexpat/releases/download/R_2_6_4/expat-2.6.4.tar.xz" "-" "expat.tar.xz"
+EX_DIR=$(extract "expat.tar.xz" "expat-2.6.4")
+( cd "$EX_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+
+# --- fontconfig (libbluray.a references Fc* symbols and its .pc requires it; static) ---
+fetch "https://freedesktop.org/software/fontconfig/release/fontconfig-2.15.0.tar.xz" "-" "fontconfig.tar.xz"
+FC_DIR=$(extract "fontconfig.tar.xz" "fontconfig-2.15.0")
+( cd "$FC_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+
 fetch "https://download.videolan.org/pub/videolan/libbluray/1.3.4/libbluray-1.3.4.tar.bz2" "-" "libbluray.tar.bz2"
 LB_DIR=$(extract "libbluray.tar.bz2" "libbluray-1.3.4")
 ( cd "$LB_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static --disable-examples --disable-bdjava-jar >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
