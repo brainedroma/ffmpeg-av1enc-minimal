@@ -17,9 +17,20 @@ jobs:
           - os: ubuntu-24.04
             script: build-linux.sh
             artifact: ffmpeg-linux
+            # Linux binaries live in the build tree; dist/ffmpeg* would also
+            # match nothing here. One set per artifact (eb8f15f's goal).
+            upload_paths: |
+              src/FFmpeg-master/ffmpeg
+              src/FFmpeg-master/ffprobe
           - os: windows-2022
             script: build-windows.cmd
             artifact: ffmpeg-windows
+            # dist/ copies are the staged output. NOTE: 'dist/ffmpeg*' does NOT
+            # match dist/ffprobe.exe (ffp*robe vs ff*mpeg) — that glob bug made
+            # the v0.1.17 windows zip lose ffprobe; list both explicitly.
+            upload_paths: |
+              dist/ffmpeg.exe
+              dist/ffprobe.exe
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -60,10 +71,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
-          path: |
-            dist/ffmpeg*
-            src/FFmpeg-master/ffmpeg
-            src/FFmpeg-master/ffprobe
+          path: ${{ matrix.upload_paths }}
 
   # Tag runs also publish the two binaries as a GitHub release, so
   # chunk-encoder's ci.yml can download a pinned tag into vendor/ (the
