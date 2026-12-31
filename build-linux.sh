@@ -102,7 +102,9 @@ DV_DIR=$(extract "dav1d.tar.bz2" "dav1d-1.5.1")
 # --- svt-av1 v4.3.0 (cmake) ---
 fetch "https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v4.3.0/SVT-AV1-v4.3.0.tar.gz" "-" "svt.tar.gz"
 SV_DIR=$(extract "svt.tar.gz" "SVT-AV1-*")
-cmake -S "$SV_DIR/Build" -B "$SRC/svt-build" -DCMAKE_INSTALL_PREFIX="$PFX" \
+# v4.3.0 puts the cmake entry at the repo ROOT (Build/ holds only helper
+# cmake modules and platform scripts), so configure from the root.
+cmake -S "$SV_DIR" -B "$SRC/svt-build" -DCMAKE_INSTALL_PREFIX="$PFX" \
   -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build "$SRC/svt-build" --parallel "$JOBS" >/dev/null
 cmake --install "$SRC/svt-build" >/dev/null
