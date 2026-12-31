@@ -119,6 +119,10 @@ if not exist "%ROOT%\udfread\src\udfread.c" (
   cd /d "%ROOT%"
   move "%ROOT%\src\libudfread-1.1.2" "%ROOT%\udfread" >nul
 )
+rem bluray's udf_fs.c takes the #else branch (no HAVE_LIBUDFREAD) and includes
+rem "udfread.h"/"blockinput.h" from -I %ROOT%\udfread; the tarball keeps them in
+rem src/, so stage them flat like winbuild's tree had them.
+xcopy /y /q "%ROOT%\udfread\src\*.h" "%ROOT%\udfread\" >nul
 call "%ROOT%\scripts\build-udfread.cmd"
 copy /y "%ROOT%\udfread\udfread.h" "%ROOT%\pref\include\" >nul
 
