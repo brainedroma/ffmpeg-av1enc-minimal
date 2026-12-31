@@ -24,7 +24,7 @@ switch ($pkg) {
     }
     "libvmaf" {
         if ($args -contains "--cflags") { Write-Output "-I$pref/include/libvmaf" }
-        elseif ($args -contains "--libs") { Write-Output "$pref/lib/libvmaf.lib $pref/lib/zimg.lib $pref/lib/pthreadVC2.lib msvcrt.lib" }
+        elseif ($args -contains "--libs") { Write-Output "$pref/lib/libvmaf.lib $pref/lib/zimg.lib $pref/lib/libpthreadVC3.a msvcrt.lib" }
         elseif ($args -join " " -match "includedir") { Write-Output "$pref/include" }
     }
     "zimg" {

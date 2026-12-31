@@ -158,7 +158,10 @@ if not exist "%ROOT%\pref\lib\pthreadVC2.lib" (
   if not exist "%ROOT%\tools\pthreadsx" mkdir "%ROOT%\tools\pthreadsx"
   pwsh -NoProfile -Command "Expand-Archive -LiteralPath '%ROOT%\tools\pthreads.zip' -DestinationPath '%ROOT%\tools\pthreadsx' -Force"
   cd /d "%ROOT%"
-  copy /y "%ROOT%\tools\pthreadsx\Pre-built.2\lib\x64\pthreadVC2.lib" "%ROOT%\pref\lib\pthreadVC2.lib" >nul
+  rem pthreads-win32 2.9.1's pthreadVC2.lib carries __imp_ import stubs bound to
+rem pthreadVC2.dll; winbuild's 2.9.x static libpthreadVC3.a implements the
+rem symbols outright, which is what keeps ffmpeg.exe free of a dll dependency.
+copy /y "%ROOT%\scripts\libpthreadVC3.a" "%ROOT%\pref\lib\libpthreadVC3.a" >nul
 )
 
 rem --- ffmpeg ---
