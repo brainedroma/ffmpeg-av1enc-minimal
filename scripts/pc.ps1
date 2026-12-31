@@ -4,7 +4,7 @@
 # build-windows.cmd stages next to pc.cmd (there $PSScriptRoot IS the root).
 $root = $PSScriptRoot
 if (-not (Test-Path (Join-Path $root "pref"))) { $root = Split-Path $root -Parent }
-$pref = Join-Path $root "pref"
+$pref = (Join-Path $root "pref") -replace '\\', '/'
 $vc = Join-Path $root "vcpkg\installed\x64-windows-static"
 $args = $args | Where-Object { $_ -ne "" }
 if ($args -contains "--exists" -or $args -contains "--print-errors" -or $args -contains "--modversion" -or $args -contains "--version") {

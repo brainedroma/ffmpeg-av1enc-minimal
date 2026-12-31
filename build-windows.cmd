@@ -31,6 +31,10 @@ where nasm >nul 2>&1 || (
     copy /y "%ROOT%\tools\nasmx\nasm-2.16.03\nasm.exe" "%ROOT%\tools\nasm.exe" >nul
   )
 )
+rem ffmpeg's make recipes call rm; under this shell setup they reach cmd, which
+rem has no rm, so stage Git's copy next to make.
+if not exist "%ROOT%\tools\rm.exe" copy /y "C:\Program Files\Git\usr\bin\rm.exe" "%ROOT%\tools\rm.exe" >nul
+for %%d in (msys-2.0.dll msys-intl-8.dll msys-gmp-10.dll msys-mpfr-6.dll msys-readline8.dll) do if not exist "%ROOT%\tools\%%d" copy /y "C:\Program Files\Git\usr\bin\%%d" "%ROOT%\tools\%%d" >nul
 where make >nul 2>&1 || (
   if exist "G:\Strata\chunkencoder\target\scratch\winbuild\tools\make.exe" copy /y "G:\Strata\chunkencoder\target\scratch\winbuild\tools\make.exe" "%ROOT%\tools\make.exe" >nul
 )
