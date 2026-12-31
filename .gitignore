@@ -4,3 +4,23 @@ src/
 tools_bin/
 local_build.log
 *.log
+# windows build artifacts of build-windows.cmd
+vcpkg/
+pref/
+tools/
+udfobjs/
+x264-stable/
+x264out/
+libbluray-1.3.4/
+blupref/
+FFmpeg-master/
+dist/
+pc.cmd
+pc.ps1
+win_build.log
+ff_cfg.log
+ff_build.log
+x264_cfg.log
+x264_build.log
+blb_cfg.log
+blb_build.log
