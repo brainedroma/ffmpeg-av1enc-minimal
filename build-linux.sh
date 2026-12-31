@@ -17,10 +17,25 @@ fetch() { # fetch <url> <sha256-or--> <file>
   if [ "$sha" != "-" ]; then echo "$sha  $out" | sha256sum -c - >/dev/null; fi
 }
 
+# Extract a tarball into $SRC and echo the resulting source directory.
+# Top-level directory names differ per host (github archives use repo-branch or
+# repo-tag, gitlab uses project-tag, googlesource +archive has NO top dir, release
+# tarballs use project-version), so the directory is glob-detected instead of assumed.
+extract() { # extract <tarball-in-src> <glob>
+  local t="$SRC/$1" pat="$2" d
+  d=$(find "$SRC" -maxdepth 1 -type d -name "$pat" | head -1)
+  if [ -z "$d" ]; then
+    tar -xf "$t" -C "$SRC"
+    d=$(find "$SRC" -maxdepth 1 -type d -name "$pat" | head -1)
+  fi
+  if [ -z "$d" ]; then echo "extract: no dir matching $pat in $SRC" >&2; exit 1; fi
+  echo "$d"
+}
+
 # --- freetype (cmake, static) ---
 fetch "https://download.savannah.gnu.org/releases/freetype/freetype-2.13.3.tar.xz" "-" "freetype.tar.xz"
-[ -d "$SRC/freetype-2.13.3" ] || tar -xJf "$SRC/freetype.tar.xz" -C "$SRC"
-cmake -S "$SRC/freetype-2.13.3" -B "$SRC/freetype-build" -DCMAKE_INSTALL_PREFIX="$PFX" \
+FT_DIR=$(extract "freetype.tar.xz" "freetype-2.13.3")
+cmake -S "$FT_DIR" -B "$SRC/freetype-build" -DCMAKE_INSTALL_PREFIX="$PFX" \
   -DBUILD_SHARED_LIBS=OFF -DFT_WITH_ZLIB=OFF -DFT_WITH_PNG=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build "$SRC/freetype-build" --parallel "$JOBS" >/dev/null
 cmake --install "$SRC/freetype-build" >/dev/null
@@ -28,65 +43,66 @@ cmake --install "$SRC/freetype-build" >/dev/null
 # --- fribidi (autotools) ---
 fetch "https://github.com/fribidi/fribidi/releases/download/v1.0.16/fribidi-1.0.16.tar.xz" \
   "1b1cde5b235d40479e91be2f0e88a309e3214c8ab470ec8a2744d82a5a9ea05c" "fribidi.tar.xz"
-[ -d "$SRC/fribidi-1.0.16" ] || tar -xJf "$SRC/fribidi.tar.xz" -C "$SRC"
-( cd "$SRC/fribidi-1.0.16" && ./configure --prefix="$PFX" --disable-shared --enable-static --without-glib CFLAGS="-O2" >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+FR_DIR=$(extract "fribidi.tar.xz" "fribidi-1.0.16")
+( cd "$FR_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static CFLAGS="-O2" >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
 
 # --- libunibreak (autotools release tarball; savannah 404s, macports mirror serves it) ---
 fetch "https://distfiles.macports.org/libunibreak/libunibreak-7.0.tar.gz" \
   "8c9a6e121736cd0d5c890ae3ae96f3f4010a19aa040f1dbded833a62a87717d3" "libunibreak.tar.gz"
-[ -d "$SRC/libunibreak-7.0" ] || tar -xzf "$SRC/libunibreak.tar.gz" -C "$SRC"
-( cd "$SRC/libunibreak-7.0" && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+LU_DIR=$(extract "libunibreak.tar.gz" "libunibreak-7.0")
+( cd "$LU_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
 
 # --- harfbuzz (meson) ---
 fetch "https://github.com/harfbuzz/harfbuzz/archive/refs/tags/11.2.1.tar.gz" \
   "057d5754c3ac0c499bbf4d729d52acf134c7bb4ba8868ba22e84ae96bc272816" "harfbuzz.tar.gz"
-[ -d "$SRC/harfbuzz-11.2.1" ] || tar -xzf "$SRC/harfbuzz.tar.gz" -C "$SRC"
+HB_DIR=$(extract "harfbuzz.tar.gz" "harfbuzz-11.2.1")
 if ! command -v meson >/dev/null; then
   fetch "https://github.com/mesonbuild/meson/releases/download/1.6.1/meson-1.6.1.tar.gz" \
     "1eca49eb6c26d58bbee67fd3337d8ef557c0804e30a6d16bfdf269db997464de" "meson.tar.gz"
-  [ -d "$SRC/meson-1.6.1" ] || tar -xzf "$SRC/meson.tar.gz" -C "$SRC"
+  extract "meson.tar.gz" "meson-1.6.1" >/dev/null
   mkdir -p "$ROOT/tools_bin"
   printf '#!/bin/bash\nexec python3 %s/src/meson-1.6.1/meson.py "$@"\n' "$ROOT" > "$ROOT/tools_bin/meson"
   chmod +x "$ROOT/tools_bin/meson"
   export PATH="$ROOT/tools_bin:$PATH"
 fi
-( cd "$SRC/harfbuzz-11.2.1" && meson setup build --prefix="$PFX" --default-library=static >/dev/null && ninja -C build >/dev/null && ninja -C build install >/dev/null )
-
-# --- bzip2 (Makefile-only build, static lib into prefix) ---
-fetch "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz" "-" "bzip2.tar.gz"
-[ -d "$SRC/bzip2-1.0.8" ] || tar -xzf "$SRC/bzip2.tar.gz" -C "$SRC"
-( cd "$SRC/bzip2-1.0.8" && make -j"$JOBS" libbz2.a >/dev/null && install -m 644 libbz2.a "$PFX/lib/" && install -Dm 644 bzlib.h "$PFX/include/bzlib.h" )
-
-# --- libpng (autotools, static; libass embeds PNG glyphs) ---
-fetch "https://download.sourceforge.net/libpng/libpng-1.6.44.tar.xz" "-" "libpng.tar.xz"
-[ -d "$SRC/libpng-1.6.44" ] || tar -xJf "$SRC/libpng.tar.xz" -C "$SRC"
-( cd "$SRC/libpng-1.6.44" && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+( cd "$HB_DIR" && meson setup build --prefix="$PFX" --default-library=static >/dev/null && ninja -C build >/dev/null && ninja -C build install >/dev/null )
 
 # --- libass (meson, no fontconfig: platform font provider) ---
 fetch "https://github.com/libass/libass/archive/refs/heads/master.tar.gz" \
   "967032f213608ea856901f53341d79666651aff1ae9ad9a047c73fccfff79018" "libass.tar.gz"
-[ -d "$SRC/libass-master" ] || tar -xzf "$SRC/libass.tar.gz" -C "$SRC"
-( cd "$SRC/libass-master" && meson setup build --prefix="$PFX" --default-library=static -Dfontconfig=disabled -Drequire-system-font-provider=false >/dev/null && ninja -C build >/dev/null && ninja -C build install >/dev/null )
+LA_DIR=$(extract "libass.tar.gz" "libass-*")
+( cd "$LA_DIR" && meson setup build --prefix="$PFX" --default-library=static -Dfontconfig=disabled -Drequire-system-font-provider=false >/dev/null && ninja -C build >/dev/null && ninja -C build install >/dev/null )
 
-# --- aom v3.9.1 (cmake) ---
+# --- bzip2 (Makefile-only build, static lib into prefix) ---
+fetch "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz" "-" "bzip2.tar.gz"
+BZ_DIR=$(extract "bzip2.tar.gz" "bzip2-1.0.8")
+( cd "$BZ_DIR" && make -j"$JOBS" libbz2.a >/dev/null && install -m 644 libbz2.a "$PFX/lib/" && install -Dm 644 bzlib.h "$PFX/include/bzlib.h" )
+
+# --- libpng (autotools, static; libass embeds PNG glyphs) ---
+fetch "https://download.sourceforge.net/libpng/libpng-1.6.44.tar.xz" "-" "libpng.tar.xz"
+LP_DIR=$(extract "libpng.tar.xz" "libpng-1.6.44")
+( cd "$LP_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+
+# --- aom v3.9.1 (cmake; googlesource +archive has NO top-level dir) ---
 fetch "https://aomedia.googlesource.com/aom/+archive/v3.9.1.tar.gz" "-" "aom.tar.gz"
-# googlesource +archive tarballs carry the files at the root (no top-level dir),
-# unlike the GitHub/videolan/gitlab archives: extract without stripping.
-[ -d "$SRC/aom-3.9.1" ] || { mkdir -p "$SRC/aom-3.9.1"; tar -xzf "$SRC/aom.tar.gz" -C "$SRC/aom-3.9.1"; }
-cmake -S "$SRC/aom-3.9.1" -B "$SRC/aom-build" -DCMAKE_INSTALL_PREFIX="$PFX" \
+if [ ! -f "$SRC/aom-3.9.1/CMakeLists.txt" ]; then
+  rm -rf "$SRC/aom-3.9.1"; mkdir -p "$SRC/aom-3.9.1"; tar -xf "$SRC/aom.tar.gz" -C "$SRC/aom-3.9.1"
+fi
+AO_DIR="$SRC/aom-3.9.1"
+cmake -S "$AO_DIR" -B "$SRC/aom-build" -DCMAKE_INSTALL_PREFIX="$PFX" \
   -DBUILD_SHARED_LIBS=OFF -DENABLE_TESTS=OFF -DENABLE_TOOLS=OFF -DENABLE_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build "$SRC/aom-build" --parallel "$JOBS" >/dev/null
 cmake --install "$SRC/aom-build" >/dev/null
 
 # --- dav1d 1.5.1 (meson) ---
 fetch "https://code.videolan.org/videolan/dav1d/-/archive/1.5.1/dav1d-1.5.1.tar.bz2" "-" "dav1d.tar.bz2"
-[ -d "$SRC/dav1d-1.5.1" ] || tar -xjf "$SRC/dav1d.tar.bz2" -C "$SRC"
-( cd "$SRC/dav1d-1.5.1" && meson setup build --prefix="$PFX" --default-library=static >/dev/null && ninja -C build >/dev/null && ninja -C build install >/dev/null )
+DV_DIR=$(extract "dav1d.tar.bz2" "dav1d-1.5.1")
+( cd "$DV_DIR" && meson setup build --prefix="$PFX" --default-library=static >/dev/null && ninja -C build >/dev/null && ninja -C build install >/dev/null )
 
 # --- svt-av1 v4.3.0 (cmake) ---
 fetch "https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v4.3.0/SVT-AV1-v4.3.0.tar.gz" "-" "svt.tar.gz"
-[ -d "$SRC/SVT-AV1-4.3.0" ] || tar -xzf "$SRC/svt.tar.gz" -C "$SRC"
-cmake -S "$SRC/SVT-AV1-4.3.0/Build" -B "$SRC/svt-build" -DCMAKE_INSTALL_PREFIX="$PFX" \
+SV_DIR=$(extract "svt.tar.gz" "SVT-AV1-*")
+cmake -S "$SV_DIR/Build" -B "$SRC/svt-build" -DCMAKE_INSTALL_PREFIX="$PFX" \
   -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build "$SRC/svt-build" --parallel "$JOBS" >/dev/null
 cmake --install "$SRC/svt-build" >/dev/null
@@ -94,34 +110,38 @@ cmake --install "$SRC/svt-build" >/dev/null
 # --- x264 stable (autotools via sh) ---
 fetch "https://code.videolan.org/videolan/x264/-/archive/stable/x264-stable.tar.bz2" \
   "740126cb48549ca4e2f09b4ae13beed592d5b54744044e38f28662fd96d0ba56" "x264.tar.bz2"
-[ -d "$SRC/x264-stable" ] || tar -xjf "$SRC/x264.tar.bz2" -C "$SRC"
-( cd "$SRC/x264-stable" && ./configure --prefix="$PFX" --disable-shared --enable-static --enable-pic >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+X2_DIR=$(extract "x264.tar.bz2" "x264-*")
+( cd "$X2_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static --enable-pic >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
 
 # --- zimg (cmake) ---
 fetch "https://github.com/sekrit-twc/zimg/archive/refs/heads/master.tar.gz" "-" "zimg.tar.gz"
-[ -d "$SRC/zimg-master" ] || tar -xzf "$SRC/zimg.tar.gz" -C "$SRC"
-cmake -S "$SRC/zimg-master" -B "$SRC/zimg-build" -DCMAKE_INSTALL_PREFIX="$PFX" -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
+ZI_DIR=$(extract "zimg.tar.gz" "zimg-*")
+cmake -S "$ZI_DIR" -B "$SRC/zimg-build" -DCMAKE_INSTALL_PREFIX="$PFX" -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build "$SRC/zimg-build" --parallel "$JOBS" >/dev/null
 cmake --install "$SRC/zimg-build" >/dev/null
 
 # --- libvmaf (meson; needs zimg installed first) ---
 fetch "https://github.com/Netflix/vmaf/archive/refs/heads/master.tar.gz" "-" "vmaf.tar.gz"
-[ -d "$SRC/vmaf-master" ] || tar -xzf "$SRC/vmaf.tar.gz" -C "$SRC"
-( cd "$SRC/vmaf-master/libvmaf" && meson setup build --prefix="$PFX" --default-library=static >/dev/null && ninja -C build >/dev/null && ninja -C build install >/dev/null )
+VM_DIR=$(extract "vmaf.tar.gz" "vmaf-*")
+( cd "$VM_DIR/libvmaf" && meson setup build --prefix="$PFX" --default-library=static >/dev/null && ninja -C build >/dev/null && ninja -C build install >/dev/null )
 
 # --- udfread 1.1.2 + libbluray 1.3.4 (autotools) ---
 fetch "https://code.videolan.org/videolan/libudfread/-/archive/1.1.2/libudfread-1.1.2.tar.bz2" "-" "udfread.tar.bz2"
-[ -d "$SRC/libudfread-1.1.2" ] || tar -xjf "$SRC/udfread.tar.bz2" -C "$SRC"
-( cd "$SRC/libudfread-1.1.2" && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+UD_DIR=$(extract "udfread.tar.bz2" "libudfread-*")
+( cd "$UD_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
 fetch "https://download.videolan.org/pub/videolan/libbluray/1.3.4/libbluray-1.3.4.tar.bz2" "-" "libbluray.tar.bz2"
-[ -d "$SRC/libbluray-1.3.4" ] || tar -xjf "$SRC/libbluray.tar.bz2" -C "$SRC"
-( cd "$SRC/libbluray-1.3.4" && ./configure --prefix="$PFX" --disable-shared --enable-static --disable-examples >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+LB_DIR=$(extract "libbluray.tar.bz2" "libbluray-1.3.4")
+( cd "$LB_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static --disable-examples >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
 
 # --- ffmpeg ---
 # Master tarball as of 2026-12-27 (the tree ChunkEncoder ships); live master drifts,
 # so no sha pin here - re-pin versions.txt after the first clean rebuild.
 fetch "https://github.com/FFmpeg/FFmpeg/archive/refs/heads/master.tar.gz" "-" "ffmpeg-master.tar.gz"
-[ -d "$SRC/ffmpeg-master" ] || { tar -xzf "$SRC/ffmpeg-master.tar.gz" -C "$SRC"; mv "$SRC/FFmpeg-master" "$SRC/ffmpeg-master"; }
+if [ ! -f "$SRC/ffmpeg-master/configure" ]; then
+  rm -rf "$SRC/ffmpeg-master"
+  tar -xf "$SRC/ffmpeg-master.tar.gz" -C "$SRC"
+  mv "$SRC/FFmpeg-master" "$SRC/ffmpeg-master" 2>/dev/null || mv "$SRC"/FFmpeg-* "$SRC/ffmpeg-master"
+fi
 cd "$SRC/ffmpeg-master"
 ./configure --prefix="$PFX" --disable-shared --enable-static --disable-doc --disable-network \
   --enable-gpl --enable-libvmaf --enable-libdav1d --enable-libsvtav1 --enable-libx264 \
