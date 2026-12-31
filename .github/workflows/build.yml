@@ -20,7 +20,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y nasm yasm meson ninja-build cmake pkg-config libpng-dev zlib1g-dev bzip2 libtool autoconf automake git curl
+          sudo apt-get install -y nasm yasm meson ninja-build cmake pkg-config libpng-dev zlib1g-dev bzip2 libtool autoconf automake git curl gperf
           bash ${{ matrix.script }}
       - if: runner.os == 'Windows'
         run: |
@@ -37,5 +37,6 @@ jobs:
             FFmpeg-master/ffprobe.exe
             src/ffmpeg-master/ffmpeg
             src/ffmpeg-master/ffprobe
+
 
 
