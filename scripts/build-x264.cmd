@@ -6,9 +6,9 @@ set PATH=%ROOT%\tools;%PATH%;C:\Program Files\Git\usr\bin
 cd /d %ROOT%\x264-stable
 set CC=cl
 "C:\Program Files\Git\bin\sh.exe" ./configure --prefix=%ROOT:\=/%/x264out --enable-static --disable-shared --disable-cli > %ROOT%\x264_cfg.log 2>&1
-if errorlevel 1 ( echo X264_CFG_FAIL & exit /b 1 )
+if errorlevel 1 ( echo X264_CFG_FAIL & powershell -NoProfile -Command "Get-Content '%ROOT%\x264_cfg.log' -Tail 30" & exit /b 1 )
 make -j8 > %ROOT%\x264_build.log 2>&1
-if errorlevel 1 ( echo X264_MAKE_FAIL & exit /b 1 )
+if errorlevel 1 ( echo X264_MAKE_FAIL & powershell -NoProfile -Command "Get-Content '%ROOT%\x264_build.log' -Tail 30" & exit /b 1 )
 make install > %ROOT%\x264_install.log 2>&1
-if errorlevel 1 ( echo X264_INSTALL_FAIL & exit /b 1 )
+if errorlevel 1 ( echo X264_INSTALL_FAIL & powershell -NoProfile -Command "Get-Content '%ROOT%\x264_install.log' -Tail 30" & exit /b 1 )
 echo X264_WIN_OK

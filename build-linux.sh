@@ -32,25 +32,42 @@ extract() { # extract <tarball-in-src> <glob>
   echo "$d"
 }
 
+# Run a build stage with full output capture. v0.1.12 lesson: under set -e a
+# stage that exits 1 with its stdout on /dev/null kills the run with ZERO
+# diagnostic (CI linux run 53010030328 died right after the fribidi warning
+# with no error anywhere). Every stage now logs to src/stage-<name>.log and
+# prints a named marker: OK, or FAILED + the last 40 lines.
+run_stage() { # run_stage <name> <command...>
+  local name="$1"; shift
+  local log="$ROOT/src/stage-$name.log"
+  if ( "$@" ) >"$log" 2>&1; then
+    echo "=== STAGE OK: $name ==="
+  else
+    echo "=== STAGE FAILED: $name (last 40 lines of $log) ==="
+    tail -40 "$log"
+    exit 1
+  fi
+}
+
 # --- freetype (cmake, static) ---
 fetch "https://download.savannah.gnu.org/releases/freetype/freetype-2.13.3.tar.xz" "-" "freetype.tar.xz"
 FT_DIR=$(extract "freetype.tar.xz" "freetype-2.13.3")
-cmake -S "$FT_DIR" -B "$SRC/freetype-build" -DCMAKE_INSTALL_PREFIX="$PFX" \
-  -DBUILD_SHARED_LIBS=OFF -DFT_WITH_ZLIB=OFF -DFT_WITH_PNG=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
-cmake --build "$SRC/freetype-build" --parallel "$JOBS" >/dev/null
-cmake --install "$SRC/freetype-build" >/dev/null
+run_stage freetype-configure cmake -S "$FT_DIR" -B "$SRC/freetype-build" -DCMAKE_INSTALL_PREFIX="$PFX" \
+  -DBUILD_SHARED_LIBS=OFF -DFT_WITH_ZLIB=OFF -DFT_WITH_PNG=OFF -DCMAKE_BUILD_TYPE=Release
+run_stage freetype-build cmake --build "$SRC/freetype-build" --parallel "$JOBS"
+run_stage freetype-install cmake --install "$SRC/freetype-build"
 
 # --- fribidi (autotools) ---
 fetch "https://github.com/fribidi/fribidi/releases/download/v1.0.16/fribidi-1.0.16.tar.xz" \
   "1b1cde5b235d40479e91be2f0e88a309e3214c8ab470ec8a2744d82a5a9ea05c" "fribidi.tar.xz"
 FR_DIR=$(extract "fribidi.tar.xz" "fribidi-1.0.16")
-( cd "$FR_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static CFLAGS="-O2" >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+run_stage fribidi bash -c "cd '$FR_DIR' && ./configure --prefix='$PFX' --disable-shared --enable-static CFLAGS='-O2' && make -j$JOBS && make install"
 
 # --- libunibreak (autotools release tarball; savannah 404s, macports mirror serves it) ---
 fetch "https://distfiles.macports.org/libunibreak/libunibreak-7.0.tar.gz" \
   "8c9a6e121736cd0d5c890ae3ae96f3f4010a19aa040f1dbded833a62a87717d3" "libunibreak.tar.gz"
 LU_DIR=$(extract "libunibreak.tar.gz" "libunibreak-7.0")
-( cd "$LU_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+run_stage libunibreak bash -c "cd '$LU_DIR' && ./configure --prefix='$PFX' --disable-shared --enable-static && make -j$JOBS && make install"
 
 # --- harfbuzz (meson) ---
 fetch "https://github.com/harfbuzz/harfbuzz/archive/refs/tags/11.2.1.tar.gz" \
@@ -65,23 +82,33 @@ if ! command -v meson >/dev/null; then
   chmod +x "$ROOT/tools_bin/meson"
   export PATH="$ROOT/tools_bin:$PATH"
 fi
-( cd "$HB_DIR" && meson setup build --prefix="$PFX" --default-library=static >/dev/null && ninja -C build >/dev/null && ninja -C build install >/dev/null )
+# A build dir configured by a DIFFERENT meson version makes `meson setup` fail
+# ("build.dat references functions or classes that don't exist") - and with the
+# old >/dev/null hiding that killed the run with zero output (v0.1.12). Stamp
+# the meson version and wipe the meson build dirs whenever it changes.
+MESON_VER=$(meson --version 2>/dev/null || echo unknown)
+if [ "$(cat "$SRC/.meson-version" 2>/dev/null)" != "$MESON_VER" ]; then
+  echo "meson version changed -> $(cat "$SRC/.meson-version" 2>/dev/null || echo none) to $MESON_VER, wiping meson build dirs"
+  rm -rf "$SRC"/harfbuzz-*/build "$SRC"/libass-*/build "$SRC"/dav1d-*/build "$SRC"/vmaf-*/libvmaf/build
+  echo "$MESON_VER" > "$SRC/.meson-version"
+fi
+run_stage harfbuzz bash -c "cd '$HB_DIR' && meson setup build --prefix='$PFX' --default-library=static && ninja -C build && ninja -C build install"
 
 # --- libass (meson, no fontconfig: platform font provider) ---
 fetch "https://github.com/libass/libass/archive/refs/heads/master.tar.gz" \
   "967032f213608ea856901f53341d79666651aff1ae9ad9a047c73fccfff79018" "libass.tar.gz"
 LA_DIR=$(extract "libass.tar.gz" "libass-*")
-( cd "$LA_DIR" && meson setup build --prefix="$PFX" --default-library=static -Dfontconfig=disabled -Drequire-system-font-provider=false >/dev/null && ninja -C build >/dev/null && ninja -C build install >/dev/null )
+run_stage libass bash -c "cd '$LA_DIR' && meson setup build --prefix='$PFX' --default-library=static -Dfontconfig=disabled -Drequire-system-font-provider=false && ninja -C build && ninja -C build install"
 
 # --- bzip2 (Makefile-only build, static lib into prefix) ---
 fetch "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz" "-" "bzip2.tar.gz"
 BZ_DIR=$(extract "bzip2.tar.gz" "bzip2-1.0.8")
-( cd "$BZ_DIR" && make -j"$JOBS" libbz2.a >/dev/null && install -m 644 libbz2.a "$PFX/lib/" && install -Dm 644 bzlib.h "$PFX/include/bzlib.h" )
+run_stage bzip2 bash -c "cd '$BZ_DIR' && make -j$JOBS libbz2.a && install -m 644 libbz2.a '$PFX/lib/' && install -Dm 644 bzlib.h '$PFX/include/bzlib.h'"
 
 # --- libpng (autotools, static; libass embeds PNG glyphs) ---
 fetch "https://download.sourceforge.net/libpng/libpng-1.6.44.tar.xz" "-" "libpng.tar.xz"
 LP_DIR=$(extract "libpng.tar.xz" "libpng-1.6.44")
-( cd "$LP_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+run_stage libpng bash -c "cd '$LP_DIR' && ./configure --prefix='$PFX' --disable-shared --enable-static && make -j$JOBS && make install"
 
 # --- aom v3.9.1 (cmake; googlesource +archive has NO top-level dir) ---
 fetch "https://aomedia.googlesource.com/aom/+archive/v3.9.1.tar.gz" "-" "aom.tar.gz"
@@ -89,31 +116,31 @@ if [ ! -f "$SRC/aom-3.9.1/CMakeLists.txt" ]; then
   rm -rf "$SRC/aom-3.9.1"; mkdir -p "$SRC/aom-3.9.1"; tar -xf "$SRC/aom.tar.gz" -C "$SRC/aom-3.9.1"
 fi
 AO_DIR="$SRC/aom-3.9.1"
-cmake -S "$AO_DIR" -B "$SRC/aom-build" -DCMAKE_INSTALL_PREFIX="$PFX" \
-  -DBUILD_SHARED_LIBS=OFF -DENABLE_TESTS=OFF -DENABLE_TOOLS=OFF -DENABLE_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
-cmake --build "$SRC/aom-build" --parallel "$JOBS" >/dev/null
-cmake --install "$SRC/aom-build" >/dev/null
+run_stage aom-configure cmake -S "$AO_DIR" -B "$SRC/aom-build" -DCMAKE_INSTALL_PREFIX="$PFX" \
+  -DBUILD_SHARED_LIBS=OFF -DENABLE_TESTS=OFF -DENABLE_TOOLS=OFF -DENABLE_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Release
+run_stage aom-build cmake --build "$SRC/aom-build" --parallel "$JOBS"
+run_stage aom-install cmake --install "$SRC/aom-build"
 
 # --- dav1d 1.5.1 (meson) ---
 fetch "https://code.videolan.org/videolan/dav1d/-/archive/1.5.1/dav1d-1.5.1.tar.bz2" "-" "dav1d.tar.bz2"
 DV_DIR=$(extract "dav1d.tar.bz2" "dav1d-1.5.1")
-( cd "$DV_DIR" && meson setup build --prefix="$PFX" --default-library=static >/dev/null && ninja -C build >/dev/null && ninja -C build install >/dev/null )
+run_stage dav1d bash -c "cd '$DV_DIR' && meson setup build --prefix='$PFX' --default-library=static && ninja -C build && ninja -C build install"
 
 # --- svt-av1 v4.3.0 (cmake) ---
 fetch "https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v4.3.0/SVT-AV1-v4.3.0.tar.gz" "-" "svt.tar.gz"
 SV_DIR=$(extract "svt.tar.gz" "SVT-AV1-*")
 # v4.3.0 puts the cmake entry at the repo ROOT (Build/ holds only helper
 # cmake modules and platform scripts), so configure from the root.
-cmake -S "$SV_DIR" -B "$SRC/svt-build" -DCMAKE_INSTALL_PREFIX="$PFX" \
-  -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
-cmake --build "$SRC/svt-build" --parallel "$JOBS" >/dev/null
-cmake --install "$SRC/svt-build" >/dev/null
+run_stage svt-configure cmake -S "$SV_DIR" -B "$SRC/svt-build" -DCMAKE_INSTALL_PREFIX="$PFX" \
+  -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
+run_stage svt-build cmake --build "$SRC/svt-build" --parallel "$JOBS"
+run_stage svt-install cmake --install "$SRC/svt-build"
 
 # --- x264 stable (autotools via sh) ---
 fetch "https://code.videolan.org/videolan/x264/-/archive/stable/x264-stable.tar.bz2" \
   "740126cb48549ca4e2f09b4ae13beed592d5b54744044e38f28662fd96d0ba56" "x264.tar.bz2"
 X2_DIR=$(extract "x264.tar.bz2" "x264-*")
-( cd "$X2_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static --enable-pic >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+run_stage x264 bash -c "cd '$X2_DIR' && ./configure --prefix='$PFX' --disable-shared --enable-static --enable-pic && make -j$JOBS && make install"
 
 # --- zimg (cmake) ---
 fetch "https://github.com/sekrit-twc/zimg/archive/refs/heads/master.tar.gz" "-" "zimg.tar.gz"
@@ -125,31 +152,31 @@ if [ ! -f "$ZI_DIR/graphengine/graphengine/cpuinfo.cpp" ]; then
   fetch "https://github.com/sekrit-twc/graphengine/archive/refs/heads/master.tar.gz" "-" "graphengine.tar.gz"
   tar -xf "$SRC/graphengine.tar.gz" -C "$ZI_DIR/graphengine" --strip-components=1
 fi
-( cd "$ZI_DIR" && ./autogen.sh >/dev/null && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+run_stage zimg bash -c "cd '$ZI_DIR' && ./autogen.sh && ./configure --prefix='$PFX' --disable-shared --enable-static && make -j$JOBS && make install"
 
 # --- libvmaf (meson; needs zimg installed first) ---
 fetch "https://github.com/Netflix/vmaf/archive/refs/heads/master.tar.gz" "-" "vmaf.tar.gz"
 VM_DIR=$(extract "vmaf.tar.gz" "vmaf-*")
-( cd "$VM_DIR/libvmaf" && meson setup build --prefix="$PFX" --default-library=static >/dev/null && ninja -C build >/dev/null && ninja -C build install >/dev/null )
+run_stage libvmaf bash -c "cd '$VM_DIR/libvmaf' && meson setup build --prefix='$PFX' --default-library=static && ninja -C build && ninja -C build install"
 
 # --- udfread 1.1.2 + libbluray 1.3.4 (autotools) ---
 fetch "https://code.videolan.org/videolan/libudfread/-/archive/1.1.2/libudfread-1.1.2.tar.bz2" "-" "udfread.tar.bz2"
 UD_DIR=$(extract "udfread.tar.bz2" "libudfread-*")
-( cd "$UD_DIR" && if [ ! -f configure ]; then if [ -f autogen.sh ]; then ./autogen.sh >/dev/null; else autoreconf -i >/dev/null; fi; fi && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+run_stage udfread bash -c "cd '$UD_DIR' && if [ ! -f configure ]; then if [ -f autogen.sh ]; then ./autogen.sh; else autoreconf -i; fi; fi && ./configure --prefix='$PFX' --disable-shared --enable-static && make -j$JOBS && make install"
 # --- libxml2 (libbluray needs it for BDMV XML; static into prefix) ---
 fetch "https://download.gnome.org/sources/libxml2/2.12/libxml2-2.12.10.tar.xz" "-" "libxml2.tar.xz"
 LX_DIR=$(extract "libxml2.tar.xz" "libxml2-2.12.10")
-( cd "$LX_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static --without-python --with-zlib >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+run_stage libxml2 bash -c "cd '$LX_DIR' && ./configure --prefix='$PFX' --disable-shared --enable-static --without-python --with-zlib && make -j$JOBS && make install"
 
 # --- expat (fontconfig dependency; static) ---
 fetch "https://github.com/libexpat/libexpat/releases/download/R_2_6_4/expat-2.6.4.tar.xz" "-" "expat.tar.xz"
 EX_DIR=$(extract "expat.tar.xz" "expat-2.6.4")
-( cd "$EX_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+run_stage expat bash -c "cd '$EX_DIR' && ./configure --prefix='$PFX' --disable-shared --enable-static && make -j$JOBS && make install"
 
 # --- fontconfig (libbluray.a references Fc* symbols and its .pc requires it; static) ---
 fetch "https://freedesktop.org/software/fontconfig/release/fontconfig-2.15.0.tar.xz" "-" "fontconfig.tar.xz"
 FC_DIR=$(extract "fontconfig.tar.xz" "fontconfig-2.15.0")
-( cd "$FC_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+run_stage fontconfig bash -c "cd '$FC_DIR' && ./configure --prefix='$PFX' --disable-shared --enable-static && make -j$JOBS && make install"
 
 fetch "https://download.videolan.org/pub/videolan/libbluray/1.3.4/libbluray-1.3.4.tar.bz2" "-" "libbluray.tar.bz2"
 LB_DIR=$(extract "libbluray.tar.bz2" "libbluray-1.3.4")
@@ -158,7 +185,7 @@ LB_DIR=$(extract "libbluray.tar.bz2" "libbluray-1.3.4")
 # libbluray (declared in its dec.h, called only inside the lib), so rename it
 # across the lib sources before building.
 sed -i 's/\bdec_init\b/bd_dec_init/g' $(find "$LB_DIR/src" -name '*.c' -o -name '*.h')
-( cd "$LB_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static --disable-examples --disable-bdjava-jar >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
+run_stage libbluray bash -c "cd '$LB_DIR' && ./configure --prefix='$PFX' --disable-shared --enable-static --disable-examples --disable-bdjava-jar && make -j$JOBS && make install"
 
 # ffmpeg's configure link tests use the non-static pkg-config --libs, so every
 # Requires.private dependency (udfread, fontconfig, harfbuzz, freetype, xml2 for
@@ -186,8 +213,7 @@ if [ ! -f "$SRC/FFmpeg-master/configure" ]; then
   rm -rf "$SRC/FFmpeg-master"
   tar -xf "$SRC/ffmpeg-master.tar.gz" -C "$SRC"
 fi
-cd "$SRC/FFmpeg-master"
-./configure --prefix="$PFX" --disable-shared --enable-static --disable-doc --disable-network \
+run_stage ffmpeg-configure bash -c "cd '$SRC/FFmpeg-master' && ./configure --prefix='$PFX' --disable-shared --enable-static --disable-doc --disable-network \
   --enable-gpl --enable-libvmaf --enable-libdav1d --enable-libsvtav1 --enable-libx264 \
   --enable-libaom --enable-libbluray --enable-libass --disable-x86asm --disable-everything \
   --enable-decoder=rawvideo,yuv4mpegpipe,wrapped_avframe,libdav1d,libaom_av1,hevc,h264,mpeg4,vp9,opus,truehd,ac3,eac3,dca,flac,pcm_s16le,pcm_s24le,pcm_s16be,pcm_s24be,png,mjpeg,subrip,dvdsub,hdmv_pgs_subtitle,ass,av1,aac,mp1,mp2,mp3,amrnb,amrwb,wma,wmv1,wmv2,vorbis,theora,alac,ape,wv \
@@ -199,8 +225,8 @@ cd "$SRC/FFmpeg-master"
   --enable-filter=scale,format,gblur,ssim,signalstats,tblend,select,split,metadata,nullsink,setpts,fps,hqdn3d,aresample,aformat,anull,atrim,afade,volumedetect,astats,overlay,libvmaf,subtitles,testsrc2,testsrc,smptebars,color,sine,scdet,showinfo,psnr \
   --enable-bsf=setts,extract_extradata \
   --enable-protocol=file,pipe,bluray,data \
-  --extra-cflags=-I"$PFX/include" \
-  --extra-ldflags="-L$PFX/lib -L$PFX/lib/x86_64-linux-gnu -lzimg -lstdc++ -pthread" \
-  --extra-libs="-lass -lharfbuzz -lfribidi -lunibreak -lfreetype -lpng16 -lz -lbz2 -lstdc++ -lgcc"
-make -j"$JOBS"
+  --extra-cflags=-I'$PFX/include' \
+  --extra-ldflags='-L$PFX/lib -L$PFX/lib/x86_64-linux-gnu -lzimg -lstdc++ -pthread' \
+  --extra-libs='-lass -lharfbuzz -lfribidi -lunibreak -lfreetype -lpng16 -lz -lbz2 -lstdc++ -lgcc'"
+run_stage ffmpeg-make bash -c "cd '$SRC/FFmpeg-master' && make -j$JOBS"
 echo "BUILD_OK: $SRC/FFmpeg-master/ffmpeg"
