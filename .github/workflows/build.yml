@@ -6,6 +6,9 @@ on:
 jobs:
   build:
     strategy:
+      # Evaluate both platforms independently: a linux failure must not cancel
+      # the windows job (fail-fast default true kept windows cancelled forever).
+      fail-fast: false
       matrix:
         include:
           - os: ubuntu-24.04
