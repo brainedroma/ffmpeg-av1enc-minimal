@@ -1,6 +1,9 @@
 # pkg-config shim per il configure di ffmpeg (Windows, nessuna install vera).
 # Restituisce flag fissi per i pacchetti richiesti dal configure minimal.
-$root = Split-Path $PSScriptRoot -Parent
+# Works both in scripts/ (parent = repo root) and as the repo-root copy that
+# build-windows.cmd stages next to pc.cmd (there $PSScriptRoot IS the root).
+$root = $PSScriptRoot
+if (-not (Test-Path (Join-Path $root "pref"))) { $root = Split-Path $root -Parent }
 $pref = Join-Path $root "pref"
 $vc = Join-Path $root "vcpkg\installed\x64-windows-static"
 $args = $args | Where-Object { $_ -ne "" }

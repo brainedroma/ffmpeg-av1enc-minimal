@@ -13,6 +13,13 @@ if not exist "%ROOT%\pref\lib" mkdir "%ROOT%\pref\lib"
 if not exist "%ROOT%\pref\include" mkdir "%ROOT%\pref\include"
 if not exist "%ROOT%\pref\lib\pkgconfig" mkdir "%ROOT%\pref\lib\pkgconfig"
 set PATH=%ROOT%\tools;%PATH%;C:\Program Files\Git\usr\bin
+rem cmake: CI has it preinstalled; local machines may not (winbuild fallback)
+where cmake >nul 2>&1 || (
+  if exist "G:\Strata\chunkencoder\target\scratch\winbuild\tools\cmake-3.31.2-windows-x86_64\bin\cmake.exe" (
+    xcopy /y /q /i "G:\Strata\chunkencoder\target\scratch\winbuild\tools\cmake-3.31.2-windows-x86_64\*" "%ROOT%\tools\cmake\" >nul
+    set PATH=%ROOT%\tools\cmake\bin;%PATH%
+  )
+)
 
 rem --- nasm + make (CI: choco; local: fall back to the chunkencoder winbuild tools) ---
 where nasm >nul 2>&1 || (
@@ -62,7 +69,7 @@ if not exist "%ROOT%\src\zimg\graphengine\graphengine\cpuinfo.cpp" (
 )
 msbuild "%ROOT%\src\zimg\_msvc\zimg\zimg.vcxproj" -p:Configuration=Release -p:Platform=x64 -p:PlatformToolset=v143 -m -v:m || exit /b 1
 for /f "usebackq delims=" %%f in (`dir /b /s "%ROOT%\src\zimg\_msvc\z.lib" 2^>nul`) do copy /y "%%f" "%ROOT%\pref\lib\zimg.lib" >nul
-xcopy /y /q /i "%ROOT%\src\zimg\include\*" "%ROOT%\pref\include\" >nul
+xcopy /y /q /i "%ROOT%\src\zimg\src\zimg\api\*" "%ROOT%\pref\include\" >nul
 rem zimg.pc so libvmaf's meson picks zimg up (HDR ICtCp conversion lives in libvmaf).
 > "%ROOT%\pref\lib\pkgconfig\zimg.pc" echo prefix=%ROOT:\=/%/pref
 >> "%ROOT%\pref\lib\pkgconfig\zimg.pc" echo exec_prefix=${prefix}

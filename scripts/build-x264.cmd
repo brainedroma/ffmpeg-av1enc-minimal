@@ -7,4 +7,6 @@ set CC=cl
 if errorlevel 1 ( echo X264_CFG_FAIL & exit /b 1 )
 make -j8 > %ROOT%\x264_build.log 2>&1
 if errorlevel 1 ( echo X264_MAKE_FAIL & exit /b 1 )
+make install > %ROOT%\x264_install.log 2>&1
+if errorlevel 1 ( echo X264_INSTALL_FAIL & exit /b 1 )
 echo X264_WIN_OK
