@@ -52,7 +52,7 @@ if not exist "%ROOT%\src\zimg\graphengine\graphengine\cpuinfo.cpp" (
   if exist "%ROOT%\src\zimg" rmdir /s /q "%ROOT%\src\zimg"
   git clone --depth 1 --recurse-submodules https://github.com/sekrit-twc/zimg.git "%ROOT%\src\zimg"
 )
-msbuild "%ROOT%\src\zimg\_msvc\zimg.sln" -p:Configuration=Release -p:Platform=x64 -m -v:m || exit /b 1
+msbuild "%ROOT%\src\zimg\_msvc\zimg\zimg.vcxproj" -p:Configuration=Release -p:Platform=x64 -p:PlatformToolset=v144 -m -v:m || exit /b 1
 for /f "usebackq delims=" %%f in (`dir /b /s "%ROOT%\src\zimg\_msvc\z.lib" 2^>nul`) do copy /y "%%f" "%ROOT%\pref\lib\zimg.lib" >nul
 xcopy /y /q /i "%ROOT%\src\zimg\include\*" "%ROOT%\pref\include\" >nul
 rem zimg.pc so libvmaf's meson picks zimg up (HDR ICtCp conversion lives in libvmaf).
