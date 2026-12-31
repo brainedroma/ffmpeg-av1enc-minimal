@@ -85,10 +85,13 @@ jobs:
           path: dist
       - name: Package
         # merge-multiple keeps each artifact's workspace-relative layout:
-        # linux binaries land in dist/src/FFmpeg-master/, windows ones in dist/dist/.
+        # linux binaries land in dist/src/FFmpeg-master/, windows ones in
+        # dist/dist/ AND dist/FFmpeg-master/ (the workflow uploads both the
+        # staged dist copies and the build-tree copies). zip -j refuses
+        # duplicate names, so take exactly one file per binary.
         run: |
           zip -j dist/ffmpeg-linux.zip $(find dist -type f -name ffmpeg | head -1)
-          zip -j dist/ffmpeg-windows.zip $(find dist -type f \( -name ffmpeg.exe -o -name ffprobe.exe \))
+          zip -j dist/ffmpeg-windows.zip $(find dist -type f -name ffmpeg.exe | head -1) $(find dist -type f -name ffprobe.exe | head -1)
       - name: Create release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
