@@ -155,6 +155,22 @@ fetch "https://download.videolan.org/pub/videolan/libbluray/1.3.4/libbluray-1.3.
 LB_DIR=$(extract "libbluray.tar.bz2" "libbluray-1.3.4")
 ( cd "$LB_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static --disable-examples --disable-bdjava-jar >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
 
+# ffmpeg's configure link tests use the non-static pkg-config --libs, so every
+# Requires.private dependency (udfread, fontconfig, harfbuzz, freetype, xml2 for
+# libbluray; the libass chain; zimg for libvmaf) shows up as undefined symbols and
+# the check reports the package "not found". Fold the static closure into Libs and
+# empty Requires.private so both the checks and the final link see everything.
+for pc in "$PFX"/lib/pkgconfig/*.pc "$PFX"/lib/x86_64-linux-gnu/pkgconfig/*.pc; do
+  [ -f "$pc" ] || continue
+  reqs=$(sed -n 's/^Requires.private:[ \t]*//p' "$pc")
+  [ -n "$reqs" ] || continue
+  name=$(basename "$pc" .pc)
+  extra=$(pkg-config --libs --static "$name" 2>/dev/null)
+  [ -n "$extra" ] || continue
+  sed -i "s|^Libs: \(.*\)|Libs: \1 $extra|" "$pc"
+  sed -i 's|^Requires.private:.*|Requires.private:|' "$pc"
+done
+
 # --- ffmpeg ---
 # Master tarball as of 2026-12-27 (the tree ChunkEncoder ships); live master drifts,
 # so no sha pin here - re-pin versions.txt after the first clean rebuild.
