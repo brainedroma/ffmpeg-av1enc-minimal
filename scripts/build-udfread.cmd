@@ -1,8 +1,15 @@
+@echo off
+rem udfread 1.1.2 built straight with cl (the cgit archive ships no configure).
+rem Generates the response files in udfobjs so the script is self-contained.
 call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat" >nul
-cd /d %ROOT%\udfobjs
+if not exist "%ROOT%\udfobjs" mkdir "%ROOT%\udfobjs"
+cd /d "%ROOT%\udfobjs"
+> udf.rsp echo /c /O2 /MT /DWIN32 /D_CRT_SECURE_NO_WARNINGS /Dssize_t=__int64 /I"%ROOT%\udfread"
+> udf2.rsp echo /c /O2 /MT /DWIN32 /D_CRT_SECURE_NO_WARNINGS /Dssize_t=__int64 /FI"%ROOT%\scripts\udf_compat.h" /I"%ROOT%\udfread"
 cl @udf2.rsp /Fo"%ROOT%\udfobjs\default_blockinput.obj" "%ROOT%\udfread\default_blockinput.c" || echo UDF_FAIL default_blockinput
 cl @udf.rsp /Fo"%ROOT%\udfobjs\ecma167.obj" "%ROOT%\udfread\ecma167.c" || echo UDF_FAIL ecma167
 cl @udf.rsp /Fo"%ROOT%\udfobjs\udfread-version.obj" "%ROOT%\udfread\udfread-version.c" || echo UDF_FAIL udfread-version
 cl @udf.rsp /Fo"%ROOT%\udfobjs\udfread.obj" "%ROOT%\udfread\udfread.c" || echo UDF_FAIL udfread
+if not exist "%ROOT%\pref\lib" mkdir "%ROOT%\pref\lib"
 lib /nologo /out:"%ROOT%\pref\lib\libudfread.lib" *.obj
-
+echo UDFREAD_WIN_OK
