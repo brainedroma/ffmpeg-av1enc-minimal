@@ -153,6 +153,11 @@ FC_DIR=$(extract "fontconfig.tar.xz" "fontconfig-2.15.0")
 
 fetch "https://download.videolan.org/pub/videolan/libbluray/1.3.4/libbluray-1.3.4.tar.bz2" "-" "libbluray.tar.bz2"
 LB_DIR=$(extract "libbluray.tar.bz2" "libbluray-1.3.4")
+# libbluray's internal global dec_init collides with ffmpeg's own fftools/ffmpeg_dec.o
+# dec_init at the static link (multiple definition). The symbol is private to
+# libbluray (declared in its dec.h, called only inside the lib), so rename it
+# across the lib sources before building.
+sed -i 's/\bdec_init\b/bd_dec_init/g' $(find "$LB_DIR/src" -name '*.c' -o -name '*.h')
 ( cd "$LB_DIR" && ./configure --prefix="$PFX" --disable-shared --enable-static --disable-examples --disable-bdjava-jar >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null )
 
 # ffmpeg's configure link tests use the non-static pkg-config --libs, so every
