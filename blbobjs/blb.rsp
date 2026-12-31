@@ -1,0 +1,18 @@
+/c /O2 /MT /DWIN32 /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS
+/DHAVE_CONFIG_H
+/Dssize_t=__int64
+/I"G:\Strata\ffmpeg-av1enc-minimal\libbluray-1.3.4"
+/I"G:\Strata\ffmpeg-av1enc-minimal\libbluray-1.3.4\src"
+/I"G:\Strata\ffmpeg-av1enc-minimal\libbluray-1.3.4\src\libbluray"
+/I"G:\Strata\ffmpeg-av1enc-minimal\extra_inc"
+/I"G:\Strata\ffmpeg-av1enc-minimal\pref\include"
+/I"G:\Strata\ffmpeg-av1enc-minimal\libbluray-1.3.4\src\util"
+/I"G:\Strata\ffmpeg-av1enc-minimal\libbluray-1.3.4\src\file"
+/I"G:\Strata\ffmpeg-av1enc-minimal\libbluray-1.3.4\src\libbluray\bdj"
+/I"G:\Strata\ffmpeg-av1enc-minimal\libbluray-1.3.4\src\libbluray\bdnav"
+/I"G:\Strata\ffmpeg-av1enc-minimal\libbluray-1.3.4\src\libbluray\decoders"
+/I"G:\Strata\ffmpeg-av1enc-minimal\libbluray-1.3.4\src\libbluray\disc"
+/I"G:\Strata\ffmpeg-av1enc-minimal\libbluray-1.3.4\src\libbluray\hdmv"
+/I"G:\Strata\ffmpeg-av1enc-minimal\libbluray-1.3.4\src\libbluray\bdj\native"
+/I"G:\Strata\ffmpeg-av1enc-minimal\libbluray-1.3.4\src\libbluray\bdj\java"
+/I"G:\Strata\ffmpeg-av1enc-minimal\udfread"

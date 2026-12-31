@@ -129,6 +129,11 @@ if not exist "%ROOT%\libbluray-1.3.4" (
   move "%ROOT%\src\libbluray-1.3.4" "%ROOT%\libbluray-1.3.4" >nul
 )
 xcopy /y /q /i "%ROOT%\scripts\extra_inc\*" "%ROOT%\extra_inc\" >nul
+rem winbuild's hand-tuned config.h: HAVE_LIBXML2/HAVE_FT2/HAVE_DIRENT_H off,
+rem which is what makes the cl-built tree compile without those dependencies.
+copy /y "%ROOT%\scripts\blb_config.h" "%ROOT%\libbluray-1.3.4\config.h" >nul
+if not exist "%ROOT%\pref\include\udfread" mkdir "%ROOT%\pref\include\udfread"
+copy /y "%ROOT%\udfread\src\udfread.h" "%ROOT%\pref\include\udfread\udfread.h" >nul
 call "%ROOT%\scripts\build-libbluray.cmd"
 xcopy /y /q /i "%ROOT%\libbluray-1.3.4\src\libbluray\*.h" "%ROOT%\pref\include\libbluray\" >nul
 copy /y "%ROOT%\blupref\lib\libbluray.lib" "%ROOT%\pref\lib\" >nul
