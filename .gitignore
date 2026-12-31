@@ -4,6 +4,8 @@ src/
 tools_bin/
 local_build.log
 *.log
+# local agent notes (stay on this machine, like chunkencoder's)
+AGENTS.md
 # windows build artifacts of build-windows.cmd
 vcpkg/
 pref/
