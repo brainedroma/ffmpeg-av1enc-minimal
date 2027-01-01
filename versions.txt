@@ -15,5 +15,5 @@ libunibreak       7.0      (sha256 8c9a6e121736cd0d5c890ae3ae96f3f4010a19aa040f1
 harfbuzz          11.2.1   (sha256 057d5754c3ac0c499bbf4d729d52acf134c7bb4ba8868ba22e84ae96bc272816)
 libass            master 0.17.5-dev (tarball sha256 967032f213608ea856901f53341d79666651aff1ae9ad9a047c73fccfff79018)
 meson (build tool) 1.6.1   (sha256 1eca49eb6c26d58bbee67fd3337d8ef557c0804e30a6d16bfdf269db997464de)
-vcpkg             pinned commit at first clean rebuild (Windows libass chain)
+vcpkg             a602f2aac26f11ab0dad19d1f0e506d6fdfcaaa1 (master 2026-12-31, pinned; Windows libass chain)
 

@@ -46,10 +46,14 @@ where make >nul 2>&1 || (
 )
 
 rem --- vcpkg: static libass chain ---
+rem Pinned ports tree (was master-every-run: unpinned drift, AGENTS lesson 10).
+set VCPKG_PIN=a602f2aac26f11ab0dad19d1f0e506d6fdfcaaa1
 if not exist "%ROOT%\vcpkg\vcpkg.exe" (
   git clone --depth 1 https://github.com/microsoft/vcpkg.git "%ROOT%\vcpkg"
   call "%ROOT%\vcpkg\bootstrap-vcpkg.bat" -disableMetrics
 )
+git -C "%ROOT%\vcpkg" fetch --depth 1 origin %VCPKG_PIN% || exit /b 1
+git -C "%ROOT%\vcpkg" checkout --quiet %VCPKG_PIN% || exit /b 1
 if not exist "%ROOT%\vcpkg\installed\x64-windows-static-md\lib\ass.lib" (
   "%ROOT%\vcpkg\vcpkg.exe" install freetype harfbuzz fribidi libunibreak libass --triplet x64-windows-static-md || exit /b 1
 ) else (
