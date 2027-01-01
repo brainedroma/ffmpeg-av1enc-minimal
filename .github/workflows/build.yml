@@ -81,16 +81,20 @@ jobs:
         name: Pack upstream sources
         run: |
           mkdir -p sources && cp src/*.tar.* sources/
-          tar -czf sources.tar.gz -C sources .
+          tar -czf sources-linux.tar.gz -C sources .
       - if: runner.os == 'Windows'
         name: Pack upstream sources
         shell: cmd
         run: |
-          tar -czf sources.tar.gz -C "%GITHUB_WORKSPACE%" src vcpkg
+          tar -czf sources-windows.tar.gz -C "%GITHUB_WORKSPACE%" src vcpkg
       - uses: actions/upload-artifact@v7
         with:
           name: sources-${{ matrix.os_tag }}
-          path: sources.tar*
+          # Distinct per-platform filenames: the release job merges both
+          # artifacts with merge-multiple, which keys files by their
+          # workspace-relative path — two identically-named sources.tar.gz
+          # would collide (one overwrites the other; v0.1.19's release job).
+          path: sources-*.tar.gz
 
   # Tag runs also publish the two binaries as a GitHub release, so
   # chunk-encoder's ci.yml can download a pinned tag into vendor/ (the
