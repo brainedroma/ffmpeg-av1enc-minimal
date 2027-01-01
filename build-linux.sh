@@ -215,7 +215,7 @@ if [ ! -f "$SRC/FFmpeg-master/configure" ]; then
 fi
 run_stage ffmpeg-configure bash -c "cd '$SRC/FFmpeg-master' && ./configure --prefix='$PFX' --disable-shared --enable-static --disable-doc --disable-network \
   --enable-gpl --enable-libvmaf --enable-libdav1d --enable-libsvtav1 --enable-libx264 \
-  --enable-libaom --enable-libbluray --enable-libass --disable-x86asm --disable-everything \
+  --enable-libaom --enable-libbluray --enable-libass --cpu=skylake-avx512 --disable-everything \
   --enable-decoder=rawvideo,yuv4mpegpipe,wrapped_avframe,libdav1d,libaom_av1,hevc,h264,mpeg4,vp9,opus,truehd,ac3,eac3,dca,flac,pcm_s16le,pcm_s24le,pcm_s16be,pcm_s24be,png,mjpeg,subrip,dvdsub,hdmv_pgs_subtitle,ass,av1,aac,mp1,mp2,mp3,amrnb,amrwb,wma,wmv1,wmv2,vorbis,theora,alac,ape,wv \
   --enable-parser=h264,hevc,vp9,mpeg4video,mpeg2video \
   --enable-encoder=libsvtav1,libaom_av1,wrapped_avframe,rawvideo,ffv1,flac,pcm_s16le,pcm_s24le,png,srt,ass,opus,aac,ac3,libx264 \
